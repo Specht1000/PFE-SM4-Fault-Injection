@@ -1,0 +1,23 @@
+SM4 STUCK-AT (instruction-skip) MASTER-KEY RECOVERY
+Collecting faulty ciphertexts for rounds 31, 30, 29, 28.
+Clean baseline: 681EDF34D206965E86B3E94F536E4246
+  round 31: 40 trials | 0 fault(s), 40 correct, 0 no-response
+  round 31: 80 trials | 0 fault(s), 80 correct, 0 no-response
+  round 31: 120 trials | 0 fault(s), 120 correct, 0 no-response
+  round 31: 160 trials | 0 fault(s), 160 correct, 0 no-response
+  round 31: 200 trials | 0 fault(s), 200 correct, 0 no-response
+  round 31: 240 trials | 0 fault(s), 240 correct, 0 no-response
+  round 31: 280 trials | 0 fault(s), 280 correct, 0 no-response
+  round 31: 320 trials | 0 fault(s), 320 correct, 0 no-response
+  round 31: 360 trials | 0 fault(s), 360 correct, 0 no-response
+  round 31: 400 trials | 0 fault(s), 400 correct, 0 no-response
+  round 31: 440 trials | 0 fault(s), 440 correct, 0 no-response
+  round 31: 480 trials | 0 fault(s), 480 correct, 0 no-response
+  round 31: 520 trials | 0 fault(s), 520 correct, 0 no-response
+  round 31: 560 trials | 0 fault(s), 560 correct, 0 no-response
+Interrupted during collection; attempting recovery with the faults collected so far.
+Round 31 single-byte coverage: have bytes [], MISSING [0, 1, 2, 3]
+Vary the delay so the glitch hits the S-box lookup of each missing byte.
+Running stuck-at solver (trying forced values 00 and FF), verified by re-encryption...
+No master key from the stuck-at model with the faults collected.
+Need at least one clean single-byte S-box fault on EACH byte of EACH round.
