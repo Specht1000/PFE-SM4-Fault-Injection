@@ -1,0 +1,74 @@
+{
+  "method": "clock",
+  "rounds": [
+    31,
+    30,
+    29,
+    28
+  ],
+  "master_key_verified": true,
+  "master_key": "0123456789ABCDEFFEDCBA9876543210",
+  "plaintext": "0123456789abcdeffedcba9876543210",
+  "correct": "681edf34d206965e86b3e94f536e4246",
+  "counts": {
+    "correct": 84,
+    "fault": 80,
+    "timeout_or_reset": 106,
+    "invalid_response": 0
+  },
+  "faults_by_round": {
+    "31": [
+      "0f58832bd206965e86b3e94f536e4246",
+      "1a04b75cd206965e86b3e94f536e4246",
+      "d490ed06d206965e86b3e94f536e4246",
+      "19f848a3d206965e86b3e94f536e4246",
+      "49769615d206965e86b3e94f536e4246",
+      "ddf08407d206965e86b3e94f536e4246",
+      "22f378f8d206965e86b3e94f536e4246",
+      "b6756aead206965e86b3e94f536e4246",
+      "5a2c63bad206965e86b3e94f536e4246",
+      "10c1c476d206965e86b3e94f536e4246",
+      "66b72de9d206965e86b3e94f536e4246",
+      "a5d36046d206965e86b3e94f536e4246",
+      "1ad3128bd206965e86b3e94f536e4246"
+    ],
+    "30": [
+      "7460e73801682be386b3e94f536e4246",
+      "cd71b90a12c5955d86b3e94f536e4246",
+      "c33d5c4d0294d41c86b3e94f536e4246",
+      "7ed452492c452ba086b3e94f536e4246",
+      "cb8aca77acc729a286b3e94f536e4246",
+      "2dff1dd9d346d75f86b3e94f536e4246",
+      "8df2044fb96d248786b3e94f536e4246",
+      "7361328f4692277b86b3e94f536e4246",
+      "bef993aecf72e23786b3e94f536e4246",
+      "feec16ab5fe0f43186b3e94f536e4246"
+    ],
+    "29": [
+      "c3764bba5cfdd3025c23a305536e4246",
+      "16b58b3b0119cfba93e3ac0a536e4246",
+      "f7cac3c71e163b855fdf5cfa536e4246",
+      "a6dd26cabaeef0fba01e6269536e4246",
+      "3203533e8bd1ff62e55e676c536e4246",
+      "f6daef6984283d155f1d9e96536e4246",
+      "f59a36134031322022176466536e4246",
+      "1dfa8ae3939e0d96e6b700e2536e4246",
+      "a04500407c65bdb4dde8679a536e4246",
+      "a6afe897314e39c8377d2730536e4246",
+      "901f360f5e9c7aa6f1dfc336536e4246"
+    ],
+    "28": [
+      "82d5c7511c9ebdbd3b7a990123dc8084",
+      "acee535faac0ea38eec1b7ba8000fffb",
+      "1a0e9a00ff924fcd918a240a20207f7b",
+      "7eea189f52fce9900a24bc593a5c192f",
+      "4c12484949950da226b2959049122412",
+      "181fa0f57ba65afb4d75252fc55fe5d0",
+      "08f77dccc87b7bb4b487e5207944e0ce",
+      "2e3a80e144ad347aa1fd27f3189e5be1",
+      "36ee19878dc4295e715df0ec86bbe332",
+      "b5ccf6ba940b8b2ed2976bccdc5874ff",
+      "4b1fd2dfe9e7370e1b672899bd82cfd0"
+    ]
+  }
+}
