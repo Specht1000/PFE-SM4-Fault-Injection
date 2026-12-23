@@ -1,0 +1,34 @@
+{
+  "runs": 5,
+  "recovered": 5,
+  "success_rate": 1.0,
+  "avg_trials_on_success": 501.0,
+  "results": [
+    {
+      "run": 1,
+      "verified": true,
+      "trials": 510
+    },
+    {
+      "run": 2,
+      "verified": true,
+      "trials": 510
+    },
+    {
+      "run": 3,
+      "verified": true,
+      "trials": 510
+    },
+    {
+      "run": 4,
+      "verified": true,
+      "trials": 465
+    },
+    {
+      "run": 5,
+      "verified": true,
+      "trials": 510
+    }
+  ],
+  "note": "sweep stopped after 5 of 8 planned runs"
+}

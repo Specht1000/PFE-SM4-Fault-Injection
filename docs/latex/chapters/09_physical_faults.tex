@@ -200,7 +200,11 @@ and stripping $FK$ yields the SM4 master key
 the clean ciphertext} \hex{681EDF34D206965E86B3E94F536E4246}. This is a full,
 verified physical key recovery, not a simulation (Figure~\ref{fig:results_compare}).
 Over the whole campaign ($270$ trials) $84$ were correct, $106$ gave no response
-(pulse too strong) and $80$ faulted. The \emph{voltage} route runs the same
+(pulse too strong) and $80$ faulted. Landing a \emph{clean} single-byte fault on
+each byte is probabilistic, so the deeper rounds replay round~31's useful delays
+several times; across five repeated end-to-end campaigns all five recovered and
+re-encryption-verified the master key, at a mean of $\approx 501$ glitch attempts
+per campaign (\texttt{reliability\_sweep.py}). The \emph{voltage} route runs the same
 solver. A driver\,$\times$\,repeat\,$\times$\,width characterization with
 \texttt{voltage\_sweep.py} confirmed that the crowbar is correctly wired --- at
 higher strength it resets the target --- but the transition from ``no effect''
@@ -276,6 +280,19 @@ single-byte (usable) fault lands only when the pulse coincides with one store;
 between stores the pulse smears several bytes and the fault is rejected. This is
 why sweeping the delay yields clean single-byte coverage of all four bytes.}
 \label{fig:clock_fault_map}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_clock_round_outcomes.png}
+\caption{Per-round outcome of the recovery campaign. Round~31 is swept on the
+full delay grid ($150$ trials), so it carries many ``too weak'' and ``too strong''
+trials; rounds 30, 29 and 28 replay only round~31's useful delays ($40$ trials
+each) and therefore fault at a high rate. Each round yields $10$--$13$ distinct
+single-byte faults --- comparable yields that confirm the four S-box stores sit at
+the same trigger-relative delays every round, which is what makes the replay
+strategy work.}
+\label{fig:clock_round_outcomes}
 \end{figure}
 
 \section{Fault landscape and DFA efficiency}
