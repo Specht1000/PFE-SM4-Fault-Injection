@@ -190,7 +190,8 @@ Using the NewAE CW-Lite ARM clock-glitch regime (negative pulse width
 $\approx-7.8\%$, offset $\approx-39.8\%$), the \emph{clock} route produced clean
 single-byte stuck-at faults: round~31 gave $13$ distinct faults across $150$
 trials, covering all four S-box bytes (observed stuck values \hex{00} and
-\hex{FF}). The useful glitch point was reused for rounds 30, 29 and 28, and the
+\hex{FF}; Figure~\ref{fig:clock_fault_map} shows how sweeping the delay reaches
+each byte in turn). The useful glitch point was reused for rounds 30, 29 and 28, and the
 solver recovered the four tail subkeys
 $rk_{31}=\hex{9124A012}$, $rk_{30}=\hex{01CF72E5}$,
 $rk_{29}=\hex{62293496}$, $rk_{28}=\hex{428D3654}$. Reversing the key schedule
@@ -262,6 +263,21 @@ lands clean single-byte faults (teal) and recovers the master key, verified by
 re-encryption; the voltage route did not fault on this board.}
 \label{fig:results_compare}
 \end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_clock_fault_map.png}
+\caption{Fault-landing map for the clock glitch on round~31, recovered from the
+live log: for each faulty ciphertext, inverting $L$ on the newest-word difference
+reveals which S-box output byte the pulse corrupted. As the trigger-relative
+delay increases, the four S-box stores are hit in sequence (byte~0 near delays
+$50$--$66$, byte~1 near $83$--$99$, byte~2 near $116$--$132$, byte~3 at $149$). A
+single-byte (usable) fault lands only when the pulse coincides with one store;
+between stores the pulse smears several bytes and the fault is rejected. This is
+why sweeping the delay yields clean single-byte coverage of all four bytes.}
+\label{fig:clock_fault_map}
+\end{figure}
+
 \section{Fault landscape and DFA efficiency}
 \label{sec:fault_landscape}
 Figure~\ref{fig:sbox_ddt} is the SM4 S-box difference distribution table: every
