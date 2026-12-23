@@ -20,12 +20,15 @@ delay selects. Override them for a different target or to search.
 Run (board connected):
   python chipwhisperer/sm4/stuck_at_recover.py
 
-Output: logs/stuck_at_recover.txt / .html, plus the recovered key if found.
+Output: logs/<name>.txt / .html and logs/<name>_recovery.json (counts, faults
+per round, and the master key once verified), plus the recovered key if found.
 """
 import argparse
+import json
 import struct
 import sys
 import time
+from collections import Counter
 
 import clock_glitch
 import voltage_glitch
@@ -189,10 +192,30 @@ def explain_recovery(log, plaintext, baseline, faulty_by_round, master):
     log.line(f"  reverse SM4 schedule (rk28..rk31) and strip FK -> master key {master.hex().upper()}", "green")
 
 
+def recovery_document(method, baseline, input_bytes, verified, master, totals, faulty_by_round):
+    """Assemble the JSON record of a stuck-at campaign (symmetric with the
+    single-round glitch_common path). master_key is filled only once verified."""
+    return dict(
+        method=method,
+        rounds=list(ROUNDS),
+        master_key_verified=verified,
+        master_key=master.hex().upper() if (verified and master is not None) else None,
+        plaintext=input_bytes.hex(),
+        correct=baseline.hex(),
+        counts=dict(totals),
+        faults_by_round={str(n): [f.hex() for f in faulty_by_round[n]] for n in ROUNDS},
+    )
+
+
 def run(args, connect, log_name="stuck_at_recover"):
     log = SessionLog(log_name)
     scope = None
     target = None
+    baseline = None
+    master = None
+    verified = False
+    faulty_by_round = {number: [] for number in ROUNDS}
+    totals = Counter()
 
     try:
         log.line("SM4 STUCK-AT (instruction-skip) MASTER-KEY RECOVERY", "green")
@@ -213,12 +236,12 @@ def run(args, connect, log_name="stuck_at_recover"):
         configure = clock_glitch.configure_attack if args.method == "clock" else voltage_glitch.configure_attack
         setup_glitch(scope, args.repeat)
 
-        # Lists are filled in place so a Ctrl+C still leaves partial data to use.
-        faulty_by_round = {number: [] for number in ROUNDS}
+        # faulty_by_round is filled in place so a Ctrl+C still leaves partial data.
         good_points = []
         try:
             # Round 31 first: full grid, exact coverage, and learn the useful points.
             counts = collect_round(scope, target, configure, args, 31, baseline, log, faulty_by_round[31], record=good_points)
+            totals.update(counts)
             _log_round_summary(log, 31, faulty_by_round[31], counts)
 
             # The four S-box lookups sit at the same trigger-relative delays every
@@ -234,6 +257,7 @@ def run(args, connect, log_name="stuck_at_recover"):
 
             for number in (30, 29, 28):
                 counts = collect_round(scope, target, configure, args, number, baseline, log, faulty_by_round[number], points=focused)
+                totals.update(counts)
                 _log_round_summary(log, number, faulty_by_round[number], counts)
         except KeyboardInterrupt:
             log.line("Interrupted during collection; attempting recovery with the faults collected so far.", "red")
@@ -260,6 +284,7 @@ def run(args, connect, log_name="stuck_at_recover"):
         master = piret_sm4.recover_stuck_at(args.input, baseline, faulty_by_round)
 
         if master is not None and sm4.sm4_encrypt_block(args.input, master) == baseline:
+            verified = True
             explain_recovery(log, args.input, baseline, faulty_by_round, master)
             log.line("RECOVERED MASTER KEY: " + master.hex().upper(), "green")
             log.line("Re-encryption check: PASS", "green")
@@ -282,6 +307,12 @@ def run(args, connect, log_name="stuck_at_recover"):
                     target.dis()
                 scope.dis()
         finally:
+            # Persist the campaign as JSON (symmetric with the single-round
+            # glitch_common path), capturing partial data on timeout/interrupt.
+            if baseline is not None:
+                document = recovery_document(args.method, baseline, args.input, verified, master, totals, faulty_by_round)
+                (ROOT / "logs" / (log_name + "_recovery.json")).write_text(
+                    json.dumps(document, indent=2), encoding="utf-8")
             log.close()
 
 

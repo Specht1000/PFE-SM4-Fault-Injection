@@ -181,6 +181,29 @@ class CampaignTests(unittest.TestCase):
         master = piret_sm4.recover_stuck_at(plaintext, correct, faulty_by_round)
         self.assertEqual(master, key)
 
+    def test_recovery_document_records_verified_master_and_faults(self):
+        import stuck_at_recover
+        from collections import Counter
+
+        key = bytes.fromhex(sm4.KEY)
+        plaintext = bytes.fromhex(sm4.PLAINTEXT)
+        baseline = sm4.sm4_encrypt_block(plaintext, key)
+        faulty = bytes.fromhex("0F58832BD206965E86B3E94F536E4246")
+        faults = {31: [faulty], 30: [], 29: [], 28: []}
+        totals = Counter({"correct": 52, "no-response": 72})
+
+        verified = stuck_at_recover.recovery_document("clock", baseline, plaintext, True, key, totals, faults)
+        self.assertTrue(verified["master_key_verified"])
+        self.assertEqual(verified["master_key"], key.hex().upper())
+        self.assertEqual(verified["correct"], baseline.hex())
+        self.assertEqual(verified["faults_by_round"]["31"], [faulty.hex()])
+        self.assertEqual(verified["counts"]["correct"], 52)
+
+        # A failed campaign records no key but still reports the collected faults.
+        failed = stuck_at_recover.recovery_document("clock", baseline, plaintext, False, None, totals, faults)
+        self.assertFalse(failed["master_key_verified"])
+        self.assertIsNone(failed["master_key"])
+
     def test_routes_are_distinct(self):
         scope = FakeScope()
         clock_glitch.configure_attack(scope, "lp")
