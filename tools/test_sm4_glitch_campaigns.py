@@ -181,6 +181,19 @@ class CampaignTests(unittest.TestCase):
         master = piret_sm4.recover_stuck_at(plaintext, correct, faulty_by_round)
         self.assertEqual(master, key)
 
+    def test_reliability_summarize_rate_and_avg_trials(self):
+        import reliability_sweep
+
+        s = reliability_sweep.summarize([
+            {"verified": True, "trials": 270},
+            {"verified": False, "trials": 270},
+            {"verified": True, "trials": 250},
+        ])
+        self.assertEqual(s["recovered"], 2)
+        self.assertAlmostEqual(s["success_rate"], 2 / 3)
+        self.assertEqual(s["avg_trials_on_success"], 260)
+        self.assertIsNone(reliability_sweep.summarize([])["avg_trials_on_success"])
+
     def test_focused_points_widens_clamps_and_repeats(self):
         import stuck_at_recover
 
