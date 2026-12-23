@@ -39,6 +39,12 @@ import sm4
 
 ROUNDS = (31, 30, 29, 28)
 
+# Deeper rounds (30, 29, 28) replay round 31's useful delays instead of a full
+# grid. A clean single-byte fault only lands on a fraction of attempts, so a
+# single pass sometimes leaves one byte uncovered (observed: round 28 missing a
+# byte). Replaying the focused points a few times gives each byte extra chances.
+DEEP_ROUND_PASSES = 3
+
 
 def setup_glitch(scope, repeat):
     """Same glitch wiring the campaigns use (external single-shot on TIO4)."""
@@ -192,6 +198,19 @@ def explain_recovery(log, plaintext, baseline, faulty_by_round, master):
     log.line(f"  reverse SM4 schedule (rk28..rk31) and strip FK -> master key {master.hex().upper()}", "green")
 
 
+def focused_points(good_points, window=2, passes=1):
+    """Round 31's useful (width, offset, delay) points, each widened by +/-window
+    in delay (clamped at 0), de-duplicated, then repeated `passes` times. The
+    repeats give deeper rounds extra chances to land a clean single-byte fault at
+    each delay, since any one attempt faults only probabilistically."""
+    widened = set()
+    for width, offset, delay in good_points:
+        for nearby in range(delay - window, delay + window + 1):
+            if nearby >= 0:
+                widened.add((width, offset, nearby))
+    return sorted(widened) * passes
+
+
 def recovery_document(method, baseline, input_bytes, verified, master, totals, faulty_by_round):
     """Assemble the JSON record of a stuck-at campaign (symmetric with the
     single-round glitch_common path). master_key is filled only once verified."""
@@ -246,14 +265,9 @@ def run(args, connect, log_name="stuck_at_recover"):
 
             # The four S-box lookups sit at the same trigger-relative delays every
             # round, so reuse round 31's useful points (plus a small +/-2 window)
-            # for the deeper rounds. That turns a full grid into a few trials.
-            focused = set()
-            for width, offset, delay in good_points:
-                for nearby in range(delay - 2, delay + 3):
-                    if nearby >= 0:
-                        focused.add((width, offset, nearby))
-            focused = sorted(focused)
-            log.line(f"Reusing {len(focused)} good glitch point(s) for rounds 30, 29, 28.", "green")
+            # for the deeper rounds, replayed a few passes for coverage.
+            focused = focused_points(good_points, window=2, passes=DEEP_ROUND_PASSES)
+            log.line(f"Reusing {len(set(focused))} good glitch point(s) x{DEEP_ROUND_PASSES} passes for rounds 30, 29, 28.", "green")
 
             for number in (30, 29, 28):
                 counts = collect_round(scope, target, configure, args, number, baseline, log, faulty_by_round[number], points=focused)

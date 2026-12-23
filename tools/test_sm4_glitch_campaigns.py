@@ -181,6 +181,16 @@ class CampaignTests(unittest.TestCase):
         master = piret_sm4.recover_stuck_at(plaintext, correct, faulty_by_round)
         self.assertEqual(master, key)
 
+    def test_focused_points_widens_clamps_and_repeats(self):
+        import stuck_at_recover
+
+        pts = stuck_at_recover.focused_points([(-7.8, -39.8, 1)], window=2, passes=3)
+        # delay 1 widened by +/-2 -> {-1,0,1,2,3} clamped to {0,1,2,3}, x3 passes.
+        unique = sorted(set(pts))
+        self.assertEqual([d for _, _, d in unique], [0, 1, 2, 3])
+        self.assertEqual(len(pts), len(unique) * 3)
+        self.assertTrue(all(d >= 0 for _, _, d in pts))
+
     def test_recovery_document_records_verified_master_and_faults(self):
         import stuck_at_recover
         from collections import Counter
