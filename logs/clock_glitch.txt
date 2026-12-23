@@ -6,18 +6,18 @@ Clean baseline: 681EDF34D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=50: fault 1A04B75CD206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=56: fault D490ED06D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=66: fault 19F848A3D206965E86B3E94F536E4246
-  round 31: 80 trials | 4 fault(s), 28 correct, 43 no-response
+  round 31: 80 trials | 4 fault(s), 30 correct, 42 no-response
   round 31 | w=-7.8125 off=-39.84375 delay=83: fault 49769615D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=85: fault DDF08407D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=89: fault 22F378F8D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=99: fault B6756AEAD206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=116: fault 5A2C63BAD206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=118: fault 10C1C476D206965E86B3E94F536E4246
-  round 31: 120 trials | 10 fault(s), 41 correct, 60 no-response
+  round 31: 120 trials | 10 fault(s), 43 correct, 59 no-response
   round 31 | w=-7.8125 off=-39.84375 delay=122: fault 66B72DE9D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=132: fault A5D36046D206965E86B3E94F536E4246
   round 31 | w=-7.8125 off=-39.84375 delay=149: fault 1AD3128BD206965E86B3E94F536E4246
-Round 31: 13 distinct fault(s) from 150 trials (correct=52, no-response=72, invalid=0).
+Round 31: 13 distinct fault(s) from 150 trials (correct=54, no-response=72, invalid=0).
 Reusing 40 good glitch point(s) for rounds 30, 29, 28.
   round 30 | w=-7.8125 off=-39.84375 delay=50: fault 7460E73801682BE386B3E94F536E4246
   round 30 | w=-7.8125 off=-39.84375 delay=56: fault CD71B90A12C5955D86B3E94F536E4246
@@ -29,8 +29,8 @@ Reusing 40 good glitch point(s) for rounds 30, 29, 28.
   round 30 | w=-7.8125 off=-39.84375 delay=132: fault 7361328F4692277B86B3E94F536E4246
   round 30 | w=-7.8125 off=-39.84375 delay=149: fault BEF993AECF72E23786B3E94F536E4246
   round 30 | w=-7.8125 off=-39.84375 delay=151: fault FEEC16AB5FE0F43186B3E94F536E4246
-  round 30: 40 trials | 10 fault(s), 10 correct, 13 no-response
-Round 30: 10 distinct fault(s) from 40 trials (correct=10, no-response=13, invalid=0).
+  round 30: 40 trials | 10 fault(s), 10 correct, 12 no-response
+Round 30: 10 distinct fault(s) from 40 trials (correct=10, no-response=12, invalid=0).
   round 29 | w=-7.8125 off=-39.84375 delay=50: fault C3764BBA5CFDD3025C23A305536E4246
   round 29 | w=-7.8125 off=-39.84375 delay=56: fault 16B58B3B0119CFBA93E3AC0A536E4246
   round 29 | w=-7.8125 off=-39.84375 delay=66: fault F7CAC3C71E163B855FDF5CFA536E4246
@@ -55,8 +55,8 @@ Round 29: 11 distinct fault(s) from 40 trials (correct=10, no-response=11, inval
   round 28 | w=-7.8125 off=-39.84375 delay=132: fault 36EE19878DC4295E715DF0EC86BBE332
   round 28 | w=-7.8125 off=-39.84375 delay=149: fault B5CCF6BA940B8B2ED2976BCCDC5874FF
   round 28 | w=-7.8125 off=-39.84375 delay=151: fault 4B1FD2DFE9E7370E1B672899BD82CFD0
-  round 28: 40 trials | 11 fault(s), 10 correct, 12 no-response
-Round 28: 11 distinct fault(s) from 40 trials (correct=10, no-response=12, invalid=0).
+  round 28: 40 trials | 11 fault(s), 10 correct, 11 no-response
+Round 28: 11 distinct fault(s) from 40 trials (correct=10, no-response=11, invalid=0).
 Round 31 single-byte coverage: have bytes [0, 1, 2, 3], MISSING []
 Running stuck-at solver (trying forced values 00 and FF), verified by re-encryption...
 Step-by-step recovery (how each key byte follows from a stuck-at fault):
