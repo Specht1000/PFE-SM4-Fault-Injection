@@ -395,6 +395,18 @@ depend on the specific constants. A structural change also breaks interoperabili
 with standard SM4. Effective defences act on the \emph{execution} (redundancy,
 infection, or sensors that detect the glitch), not on the algebra of the cipher.
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/fig_countermeasure_compare.png}
+\caption{The two countermeasures against the plain cipher, over the same
+$32$-fault campaign (rounds 31--28, every byte, both stuck values). The plain
+cipher hands the attacker all $32$ faulty ciphertexts, $8$ of them clean
+single-byte faults, and the key is recovered. Detection releases nothing;
+infection releases all $32$ but none are usable single-byte faults --- both leave
+zero exploitable data and block recovery.}
+\label{fig:countermeasure_compare}
+\end{figure}
+
 \section{Evidence and output files}
 Each attack writes its own TXT and coloured HTML log --- \texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*} --- recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success must be reported from these measured records; mock tests are not physical results.
 \section{Other fault models (library only)}
