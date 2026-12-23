@@ -218,7 +218,15 @@ crowbar strength is set by \texttt{width} (a percentage of the clock period) and
 an \emph{integer} \texttt{repeat} (1--10): the steps are coarse, and at
 \texttt{repeat}~10 a single width unit ($30\to31$) already jumps the output from
 ``no effect'' straight to ``reset'', so the useful energy falls \emph{between}
-two quantised settings. Second, the crowbar is a blunt instrument --- it perturbs
+two quantised settings. Crucially, the knife-edge persists even at
+\texttt{repeat}~1 --- a single crowbar pulse, the gentlest possible setting ---
+where \texttt{width}~$35\%$ is still benign and \texttt{width}~$36\%$ already
+resets. A dense characterization run directly on the board (both the \texttt{lp}
+and \texttt{hp} drivers, \texttt{repeat}~$1$ to $10$, \texttt{width}~$10$ to
+$48\%$, swept with fine delay steps across round~31) produced \emph{no} faulty
+ciphertext at any setting: every cell was either $100\%$ correct or $100\%$
+reset. The quantised control therefore only sharpens a transition that is
+intrinsically abrupt on this board. Second, the crowbar is a blunt instrument --- it perturbs
 the whole chip supply at once, unlike the clock glitch, which violates the setup
 time of one specific logic path at a precise phase and therefore has a wide,
 targeted fault window. Third, the board's decoupling capacitors and the STM32's
@@ -228,9 +236,9 @@ voltage faults on a comparable SM4 chip only by \emph{coupling} the voltage
 glitch with clock and \emph{elevated temperature}, which lowers the fault
 threshold; at room temperature with voltage alone the window is narrower still.
 The result is therefore not that voltage DFA is impossible on SM4, but that on
-this bench, at ambient temperature and with the crowbar's quantised controls, the
-usable fault window lies between the reachable settings --- whereas the finer,
-more surgical clock glitch lands in it readily.
+this bench, at ambient temperature, the usable fault window is effectively absent
+--- the supply either absorbs the pulse or collapses into reset --- whereas the
+finer, more surgical clock glitch lands in its window readily and recovers the key.
 
 \begin{figure}[htbp]
 \centering
