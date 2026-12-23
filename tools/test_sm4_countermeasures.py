@@ -1,0 +1,73 @@
+"""Demonstrate that the SM4 DFA countermeasures stop this project's own solver.
+
+Baseline: against the plain cipher, stuck-at faults on rounds 31..28 let
+piret_sm4.recover_stuck_at rebuild and verify the master key. Each countermeasure
+must take that away -- detection by withholding the faulty ciphertext, infection
+by destroying its single-byte structure.
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import piret_sm4
+import sm4
+import sm4_countermeasures as cm
+
+KEY = bytes.fromhex(sm4.KEY)
+PT = bytes.fromhex(sm4.PLAINTEXT)
+ROUNDS = (31, 30, 29, 28)
+
+
+def stuck_observer(round_number, byte, value):
+    """Force one S-box output byte to `value` in `round_number` (instruction-skip)."""
+    def observer(number, operation, word):
+        if number == round_number and operation == "Sbox output":
+            return (word & ~(0xFF << (24 - 8 * byte))) | (value << (24 - 8 * byte))
+        return word
+    return observer
+
+
+def collect(encrypt):
+    """Collect faulty ciphertexts for rounds 31..28 from an encryptor that takes
+    an observer. Suppressed outputs (None) are dropped, as a real attacker sees."""
+    faulty_by_round = {n: [] for n in ROUNDS}
+    for number in ROUNDS:
+        for byte in range(4):
+            for value in (0x00, 0xFF):
+                out = encrypt(PT, KEY, observer=stuck_observer(number, byte, value))
+                if out is not None:
+                    faulty_by_round[number].append(out)
+    return faulty_by_round
+
+
+class CountermeasureTests(unittest.TestCase):
+    def test_plain_cipher_leaks_the_master_key(self):
+        # Sanity: without a countermeasure the DFA recovers the verified key.
+        faults = collect(lambda pt, key, observer=None: sm4.sm4_encrypt_block(pt, key, observer=observer))
+        master = piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults)
+        self.assertEqual(master, KEY)
+
+    def test_detect_and_suppress_blocks_recovery(self):
+        # Every faulted call is withheld, so the attacker has no data.
+        faults = collect(cm.encrypt_detect)
+        self.assertEqual(sum(len(v) for v in faults.values()), 0)
+        self.assertIsNone(piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults))
+
+    def test_infective_blocks_recovery(self):
+        # Faulty ciphertexts are released but avalanched: no single-byte structure.
+        faults = collect(cm.encrypt_infective)
+        self.assertGreater(sum(len(v) for v in faults.values()), 0)  # outputs ARE released
+        self.assertIsNone(piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults))
+
+    def test_countermeasures_preserve_fault_free_ciphertext(self):
+        # No fault -> both countermeasures return the normal ciphertext.
+        clean = sm4.sm4_encrypt_block(PT, KEY)
+        self.assertEqual(cm.encrypt_detect(PT, KEY), clean)
+        self.assertEqual(cm.encrypt_infective(PT, KEY), clean)
+
+
+if __name__ == "__main__":
+    unittest.main()

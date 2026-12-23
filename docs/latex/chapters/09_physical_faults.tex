@@ -353,6 +353,48 @@ use directly.}
 \label{fig:fault_types}
 \end{figure}
 
+\section{Countermeasures against the attack}
+\label{sec:countermeasures}
+The attack has one precondition: the device must \emph{release} a ciphertext that
+differs from the clean one in a single last-round S-box byte, so the solver can
+invert $S^{-1}$ and recover a key byte. Each countermeasure below breaks that
+precondition, and each is implemented on top of the reference cipher in
+\texttt{src/sm4\_countermeasures.py} and checked against this project's own solver
+in \texttt{tools/test\_sm4\_countermeasures.py}. Against the plain cipher that test
+first confirms the solver rebuilds and re-encryption-verifies the master key; each
+countermeasure must take that away. The glitch is modelled as a transient that
+hits only the primary computation, exactly as a real second execution (or a
+duplicated final round) stays fault-free.
+
+\paragraph{1. Detection and suppression (duplication).}
+The cipher is computed a second time (or only its final rounds are) and the two
+results are compared. On a mismatch the faulty ciphertext is \emph{withheld} --- the
+function returns no block at all. The attacker therefore collects \emph{zero}
+faulty ciphertexts, and the solver has nothing to invert. In the test, every
+faulted call is suppressed and recovery returns nothing. Cost: roughly double the
+computation (or less if only the vulnerable last rounds are duplicated). Known
+limit: a \emph{double} fault that corrupts the primary and the redundant pass
+identically is not detected --- a general weakness of duplication, not of this model.
+
+\paragraph{2. Infective computation.}
+Instead of aborting on a detected fault, the device \emph{diffuses} it: the faulty
+block is re-encrypted, so the released value avalanches across all four words and
+carries no single-byte last-round structure. The attacker does receive a
+ciphertext, but inverting $L$ on it no longer yields a one-byte difference, so the
+stuck-at model rejects every sample and recovery fails. Infection avoids the
+branch an attacker could itself skip to force the faulty output out; its cost is
+the extra diffusion step.
+
+\paragraph{3. Changing the SM4 structures is not a countermeasure.}
+Altering the S-box or the linear transform $L$ does \emph{not} defend against DFA.
+By Kerckhoffs's principle the tables are public, not secret: an attacker simply
+re-derives $S^{-1}$ and $L^{-1}$ for the modified cipher and runs the same
+recovery. The DFA exploits the \emph{structure} of a single faulted byte
+propagating through the last round, which any SPN-style round shares --- it does not
+depend on the specific constants. A structural change also breaks interoperability
+with standard SM4. Effective defences act on the \emph{execution} (redundancy,
+infection, or sensors that detect the glitch), not on the algebra of the cipher.
+
 \section{Evidence and output files}
 Each attack writes its own TXT and coloured HTML log --- \texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*} --- recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success must be reported from these measured records; mock tests are not physical results.
 \section{Other fault models (library only)}
