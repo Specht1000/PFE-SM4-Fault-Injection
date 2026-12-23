@@ -10,5 +10,5 @@ tectonic --outdir .build/references-update docs/latex/main.tex
 ~~~
 
 Create the output directory first. After a successful build, publish main.pdf
-as docs/AES_SM4_DFA.pdf, whose established filename is retained for existing links.
+as docs/Report_PFE.pdf (the delivery filename).
 The two physical scripts are documented in chapters/09_physical_faults.tex.

@@ -120,8 +120,8 @@ filtering and mocked acquisition/cleanup. Mocked trials do not apply real faults
 
 ## Report and references
 
-- [Main report](docs/AES_SM4_DFA.pdf): SM4 theory, key recovery, the two physical
-  campaigns, and the final cipher comparison. Its established filename is retained.
+- [Main report](docs/Report_PFE.pdf): SM4 theory, key recovery, the two physical
+  campaigns, and the final cipher comparison.
 - [LaTeX sources](docs/latex/).
 - [Presentation](docs/Apresentation_PFE.pptx).
 - [Reference links](docs/references.txt).
