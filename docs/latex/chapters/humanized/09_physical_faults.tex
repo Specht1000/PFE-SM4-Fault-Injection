@@ -401,7 +401,7 @@ hand over usable-looking single-byte faults (Figure~\ref{fig:countermeasure_comp
 right pair). Their \emph{value} is random, though, so the stuck-at hypotheses
 $V\in\{00,\mathrm{FF}\}$ point at a different key byte on every trace and the votes
 never converge. In the test, masked faults are released yet recovery returns
-nothing (the full vote-by-vote derivation is in Appendix~\ref{app:masking_proof}).
+nothing.
 \emph{Scope:} masking only defeats the stuck-at model. A differential (bit-flip)
 fault $e$ cancels the mask, $(s\oplus m)\oplus e\oplus m = s\oplus e$, so the
 project's differential solvers (the input-word Piret and single-bit Giraud
