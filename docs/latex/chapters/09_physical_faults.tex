@@ -400,6 +400,36 @@ depend on the specific constants. A structural change also breaks interoperabili
 with standard SM4. Effective defences act on the \emph{execution} (redundancy,
 infection, or sensors that detect the glitch), not on the algebra of the cipher.
 
+A natural variant of this idea targets SM4's generalised unbalanced Feistel
+structure directly: in each round only the newest word $X_{i+4}$ is computed,
+while $X_{i+1}, X_{i+2}, X_{i+3}$ \emph{pass straight through} to the output
+window. On a last-round fault the three untouched ciphertext words are exactly
+this clean pass-through, which is why the solver reads the public combiner $q$
+for free. One might therefore route those carried words through an added output
+mixing $M$ so that no word appears verbatim (Figure~\ref{fig:passthrough_mod}),
+hiding $q$. This is not an effective countermeasure either. The pass-through
+makes the attack \emph{cleaner} (a one-word difference, $q$ read directly), but it
+is not what \emph{enables} it: the DFA only needs the fault to reach the output
+through an invertible map that contains the last-round key, which every block
+cipher has. The AES --- a full SPN with \emph{no} pass-through, diffusing all
+sixteen bytes every round --- falls to the same single-byte last-round DFA
+(Piret--Quisquater); the attacker merely faults one round earlier and inverts the
+extra diffusion. Removing SM4's pass-through would raise the attacker's work
+marginally, at the cost of a cipher that is no longer SM4, and still would not
+stop recovery.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_passthrough_mod.png}
+\caption{The proposed structural change (illustrative, not an effective DFA
+defence). In standard SM4 the carried words $X_{i+1},X_{i+2},X_{i+3}$ pass
+straight to the output, handing the attacker the public combiner $q$. Routing
+them through an added output-mixing block $M$ hides $q$, but --- as the pass-through
+discussion and the AES DFA show --- only forces the attacker to fault an earlier
+round, while breaking SM4 compatibility.}
+\label{fig:passthrough_mod}
+\end{figure}
+
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.82\textwidth]{figures/fig_countermeasure_compare.png}
