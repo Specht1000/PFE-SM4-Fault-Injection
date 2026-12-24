@@ -88,18 +88,17 @@ def main():
 
     ymax = max(clock["trials"], volt["trials"])
 
-    # Clock: callout for the usable faults and the verified recovery.
-    ax.annotate(f"{clock['fault']} faults landed, incl. clean single-byte faults\n"
-                "-> all 16 key bytes recovered",
-                xy=(0.275, centers[("fault", 0)]), xytext=(0.42, ymax * 0.70),
-                fontsize=9, color=C_FAULT, va="center", ha="left", weight="bold",
+    # Clock: short callout for the usable faults and the verified recovery.
+    ax.annotate(f"{clock['fault']} faults landed\n-> key recovered",
+                xy=(0.275, centers[("fault", 0)]), xytext=(0.46, ymax * 0.66),
+                fontsize=9.5, color=C_FAULT, va="center", ha="left", weight="bold",
                 arrowprops=dict(arrowstyle="-", color=INK, lw=0.9))
-    ax.annotate("MASTER KEY RECOVERED\n& verified (re-encryption PASS)",
+    ax.annotate("MASTER KEY RECOVERED (verified)",
                 xy=(0.0, clock["trials"]), xytext=(0.0, ymax * 1.06),
                 fontsize=10, color=C_FAULT, va="bottom", ha="center", weight="bold")
 
-    # Voltage: crowbar works (resets at higher strength) but no usable fault window.
-    ax.annotate("no usable fault\n(weak <-> reset knife-edge)",
+    # Voltage: crowbar works but there is no usable fault window.
+    ax.annotate("no usable fault window",
                 xy=(1.0, volt["trials"] * 0.5), xytext=(1.0, ymax * 1.06),
                 fontsize=9.5, color=C_RESET, va="bottom", ha="center", weight="bold")
 
@@ -120,12 +119,6 @@ def main():
     ax.legend(frameon=False, fontsize=9, loc="upper center",
               bbox_to_anchor=(0.5, -0.14), ncol=3, columnspacing=1.6,
               handletextpad=0.5)
-
-    note = ("Clock glitch (width ~ -7.8%, offset ~ -39.8%): 13 single-byte faults on round 31, reused for rounds "
-            "30-28, recovered\nrk31..rk28 and the master key 0123456789ABCDEFFEDCBA9876543210 (verified). "
-            "Voltage crowbar is wired and resets the target at higher strength, but the weak<->reset "
-            "transition\nleaves no usable single-byte fault window at the available tuning.")
-    ax.text(0.0, -0.28, note, transform=ax.transAxes, fontsize=9, color=INK, va="top")
 
     fig.tight_layout()
     for ext in ("png", "svg"):
