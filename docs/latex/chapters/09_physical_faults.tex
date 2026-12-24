@@ -355,15 +355,16 @@ use directly.}
 
 \section{Countermeasures against the attack}
 \label{sec:countermeasures}
-\emph{What was done:} two anti-DFA defences --- detect-and-suppress and infective
---- were added to the SM4 model and run against this project's own key-recovery
-solver. Both drive the attacker's usable faults to zero and block recovery, while
-the plain cipher still leaks the key (Figure~\ref{fig:countermeasure_compare}).
+\emph{What was done:} three anti-DFA defences --- detect-and-suppress, infective
+computation and Boolean masking --- were added to the SM4 model and run against
+this project's own key-recovery solver. Each blocks recovery, while the plain
+cipher still leaks the key (Figure~\ref{fig:countermeasure_compare}).
 
-The attack has one precondition: the device must \emph{release} a ciphertext that
-differs from the clean one in a single last-round S-box byte, so the solver can
-invert $S^{-1}$ and recover a key byte. Each countermeasure below breaks that
-precondition, and each is implemented on top of the reference cipher in
+The attack has two preconditions: the device must \emph{release} a ciphertext that
+differs from the clean one in a single last-round S-box byte, and the attacker
+must \emph{know the forced value} (here $0\mathrm{x}00$ or $0\mathrm{x}\mathrm{FF}$)
+so it can invert $S^{-1}$ and recover a key byte. Each countermeasure below breaks
+one of those preconditions, and each is implemented on top of the reference cipher in
 \texttt{src/sm4\_countermeasures.py} and checked against this project's own solver
 in \texttt{tools/test\_sm4\_countermeasures.py}. Against the plain cipher that test
 first confirms the solver rebuilds and re-encryption-verifies the master key; each
@@ -390,7 +391,27 @@ stuck-at model rejects every sample and recovery fails. Infection avoids the
 branch an attacker could itself skip to force the faulty output out; its cost is
 the extra diffusion step.
 
-\paragraph{3. Changing the SM4 structures is not a countermeasure.}
+\paragraph{3. Boolean masking.}
+The first two defences attack the \emph{release} precondition; masking attacks the
+\emph{known-value} one. The sensitive state is carried as a random masked share,
+so a glitch that forces an S-box byte to a stuck value $V$ surfaces, after
+unmasking, as $V \oplus m$ with a fresh mask $m$ the attacker never sees. The
+released fault is still a single byte --- so, unlike the other two, the device does
+hand over usable-looking single-byte faults (Figure~\ref{fig:countermeasure_compare},
+right pair) --- but its \emph{value} is random, so the stuck-at hypotheses
+$V\in\{00,\mathrm{FF}\}$ point at a different key byte on every trace and the votes
+never converge. In the test, masked faults are released yet recovery returns
+nothing. \emph{Scope:} masking defeats the \emph{stuck-at} model only. A
+differential (bit-flip) fault $e$ cancels the mask, $(s\oplus m)\oplus e\oplus m =
+s\oplus e$, so the project's differential solvers (the input-word Piret and
+single-bit Giraud filters) still break masked SM4; a dedicated test pins this down
+($\texttt{encrypt\_masked}$ under an XOR fault returns exactly the plain cipher's
+faulty ciphertext). Masking is therefore
+complementary to --- not a replacement for --- redundancy or infection, and real
+implementations combine them. Cost: a masked S-box and masked linear layer, plus
+fresh randomness per encryption.
+
+\paragraph{4. Changing the SM4 structures is not a countermeasure.}
 Altering the S-box or the linear transform $L$ does \emph{not} defend against DFA.
 By Kerckhoffs's principle the tables are public, not secret: an attacker simply
 re-derives $S^{-1}$ and $L^{-1}$ for the modified cipher and runs the same
@@ -433,12 +454,13 @@ round, while breaking SM4 compatibility.}
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.82\textwidth]{figures/fig_countermeasure_compare.png}
-\caption{The two countermeasures against the plain cipher, over the same
+\caption{The three countermeasures against the plain cipher, over the same
 $32$-fault campaign (rounds 31--28, every byte, both stuck values). The plain
 cipher hands the attacker all $32$ faulty ciphertexts, $8$ of them clean
 single-byte faults, and the key is recovered. Detection releases nothing;
-infection releases all $32$ but none are usable single-byte faults --- both leave
-zero exploitable data and block recovery.}
+infection releases all $32$ but none keep the single-byte shape; masking releases
+$8$ single-byte faults of the right \emph{shape} but with a randomised value ---
+all three block recovery.}
 \label{fig:countermeasure_compare}
 \end{figure}
 

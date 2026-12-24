@@ -5,6 +5,7 @@ piret_sm4.recover_stuck_at rebuild and verify the master key. Each countermeasur
 must take that away -- detection by withholding the faulty ciphertext, infection
 by destroying its single-byte structure.
 """
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -26,6 +27,15 @@ def stuck_observer(round_number, byte, value):
     def observer(number, operation, word):
         if number == round_number and operation == "Sbox output":
             return (word & ~(0xFF << (24 - 8 * byte))) | (value << (24 - 8 * byte))
+        return word
+    return observer
+
+
+def xor_observer(round_number, byte, mask):
+    """XOR a mask into one S-box output byte (a differential/bit-flip fault)."""
+    def observer(number, operation, word):
+        if number == round_number and operation == "Sbox output":
+            return word ^ (mask << (24 - 8 * byte))
         return word
     return observer
 
@@ -62,11 +72,27 @@ class CountermeasureTests(unittest.TestCase):
         self.assertGreater(sum(len(v) for v in faults.values()), 0)  # outputs ARE released
         self.assertIsNone(piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults))
 
+    def test_masking_blocks_recovery(self):
+        # Faults ARE released and still single-byte, but masking randomises their
+        # value, so the stuck-at solver's 00/FF votes never converge on the key.
+        rng = random.Random(0)
+        faults = collect(lambda pt, key, observer=None: cm.encrypt_masked(pt, key, observer=observer, rng=rng))
+        self.assertGreater(sum(len(v) for v in faults.values()), 0)  # outputs ARE released
+        self.assertIsNone(piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults))
+
+    def test_masking_is_transparent_to_xor_faults(self):
+        # Masking defeats stuck-at only: an XOR fault cancels the mask, so the
+        # masked cipher yields exactly the same faulty ciphertext as the plain one.
+        obs = xor_observer(31, 0, 0x01)
+        self.assertEqual(cm.encrypt_masked(PT, KEY, observer=obs, rng=random.Random(1)),
+                         sm4.sm4_encrypt_block(PT, KEY, observer=obs))
+
     def test_countermeasures_preserve_fault_free_ciphertext(self):
-        # No fault -> both countermeasures return the normal ciphertext.
+        # No fault -> every countermeasure returns the normal ciphertext.
         clean = sm4.sm4_encrypt_block(PT, KEY)
         self.assertEqual(cm.encrypt_detect(PT, KEY), clean)
         self.assertEqual(cm.encrypt_infective(PT, KEY), clean)
+        self.assertEqual(cm.encrypt_masked(PT, KEY), clean)
 
 
 if __name__ == "__main__":
