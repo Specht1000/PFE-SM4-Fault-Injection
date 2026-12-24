@@ -355,6 +355,11 @@ use directly.}
 
 \section{Countermeasures against the attack}
 \label{sec:countermeasures}
+\emph{What was done:} two anti-DFA defences --- detect-and-suppress and infective
+--- were added to the SM4 model and run against this project's own key-recovery
+solver. Both drive the attacker's usable faults to zero and block recovery, while
+the plain cipher still leaks the key (Figure~\ref{fig:countermeasure_compare}).
+
 The attack has one precondition: the device must \emph{release} a ciphertext that
 differs from the clean one in a single last-round S-box byte, so the solver can
 invert $S^{-1}$ and recover a key byte. Each countermeasure below breaks that
