@@ -78,8 +78,8 @@ $\{0,\dots,255\}$; hence $S(a_b)\oplus r$ is uniform, and because $S^{-1}$ is a
 $m=V\oplus V^\ast$, with probability $1/256$ per hypothesis.
 
 \section*{No leader emerges, and traces do not help}
-With $N$ faults at a byte, the true $rk_b$ collects on average $N/256$ votes---the
-same as any wrong value---so no candidate rises above the floor. Recovery would
+With $N$ faults at a byte, the true $rk_b$ collects on average $N/256$ votes, the
+same as any wrong value, so no candidate rises above the floor. Recovery would
 require $rk_b$ to reach the kept top-$2$ for all sixteen tail-key bytes (four bytes
 across rounds 31--28, with peeling) \emph{and} pass
 $\texttt{sm4\_encrypt\_block}(P,\widehat{K})=C$; the joint probability is negligible
@@ -94,8 +94,8 @@ so the votes carry zero mutual information about the key and averaging over more
 traces cannot recover it (unlike DPA, there is no signal to average).
 
 \section*{The two boundaries}
-\textbf{Versus infection.} Masking \emph{preserves} the single-byte structure---the
-vote is still cast, but as uniform noise---whereas infection destroys it so no vote
+\textbf{Versus infection.} Masking \emph{preserves} the single-byte structure, so the
+vote is still cast, but as uniform noise, whereas infection destroys it so no vote
 is cast at all; both reach the same \texttt{None} by different routes.
 \textbf{Versus an XOR fault.} If instead $B'_b=B_b\oplus e$, the mask cancels,
 $(B_b\oplus m\oplus e)\oplus m=B_b\oplus e$, so $d=e$ is deterministic and the

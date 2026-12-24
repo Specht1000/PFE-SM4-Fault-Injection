@@ -148,7 +148,7 @@ recovery derivation.
 On the project's CW1173-Lite / STM32F303 target the clock glitch did not produce
 clean single-\emph{bit} flips. Instead it produced \textbf{instruction-skip
 (stuck-at) faults}: at the glitched cycle one byte of the round's S-box output is
-forced to a constant value --- empirically \hex{00} (a skipped store) or
+forced to a constant value, empirically \hex{00} (a skipped store) or
 \hex{FF}. Each such fault changes only the newest output word, and its
 inverse-$L$ difference is confined to one byte, so it is a clean single-byte
 fault even though its \emph{input} difference is multi-bit and unknown.
@@ -206,8 +206,8 @@ several times; across five repeated end-to-end campaigns all five recovered and
 re-encryption-verified the master key, at a mean of $\approx 501$ glitch attempts
 per campaign (\texttt{reliability\_sweep.py}). The \emph{voltage} route runs the same
 solver. A driver\,$\times$\,repeat\,$\times$\,width characterization with
-\texttt{voltage\_sweep.py} confirmed that the crowbar is correctly wired --- at
-higher strength it resets the target --- but the transition from ``no effect''
+\texttt{voltage\_sweep.py} confirmed that the crowbar is correctly wired (at
+higher strength it resets the target), but the transition from ``no effect''
 (too weak) to ``reset'' (too strong) is a knife-edge: it leaves no usable
 single-byte fault window at the available tuning granularity, so no faulty
 ciphertext was obtained on the voltage route. The clock route alone recovers the
@@ -224,22 +224,22 @@ an \emph{integer} \texttt{repeat} (1--10): the steps are coarse, and at
 \texttt{repeat}~10 a single width unit ($30\to31$) already jumps the output from
 ``no effect'' straight to ``reset'', so the useful energy falls \emph{between}
 two quantised settings. Crucially, the knife-edge persists even at
-\texttt{repeat}~1 --- a single crowbar pulse, the gentlest possible setting ---
+\texttt{repeat}~1 (a single crowbar pulse, the gentlest possible setting),
 where \texttt{width}~$35\%$ is still benign and \texttt{width}~$36\%$ already
 resets. A dense characterization run directly on the board (both the \texttt{lp}
 and \texttt{hp} drivers, \texttt{repeat}~$1$ to $10$, \texttt{width}~$10$ to
 $48\%$, swept with fine delay steps across round~31) produced \emph{no} faulty
 ciphertext at any setting: every cell was either $100\%$ correct or $100\%$
 reset. The quantised control therefore only sharpens a transition that is
-intrinsically abrupt on this board. Second, the crowbar is a blunt instrument --- it perturbs
+intrinsically abrupt on this board. Second, the crowbar is a blunt instrument: it perturbs
 the whole chip supply at once, unlike the clock glitch, which violates the setup
 time of one specific logic path at a precise phase and therefore has a wide,
 targeted fault window. Third, the board's decoupling capacitors and the STM32's
 internal regulator smooth the supply, widening the gap between ``absorbed'' and
 ``catastrophic''. This factor is specific and well documented for this exact
 family. On the STM32F3 the core is fed by an \emph{on-chip} LDO regulator through
-the \texttt{VCAP} pin; unlike the STM32F4 --- whose regulator output is exposed on
-accessible decoupling capacitors --- the F3 core node cannot be readily reached,
+the \texttt{VCAP} pin; unlike the STM32F4 (whose regulator output is exposed on
+accessible decoupling capacitors), the F3 core node cannot be readily reached,
 so a crowbar on the external \texttt{VDD} rail is filtered before it disturbs the
 core (NewAE forum reports for the CW308-STM32F3 describe exactly this
 ``reset-only, no fault'' behaviour). Practitioners who do fault this family report
@@ -256,7 +256,7 @@ glitch with clock and \emph{elevated temperature}, which lowers the fault
 threshold; at room temperature with voltage alone the window is narrower still.
 The result is therefore not that voltage DFA is impossible on SM4, but that on
 this bench, at ambient temperature, the usable fault window is effectively absent
---- the supply either absorbs the pulse or collapses into reset --- whereas the
+(the supply either absorbs the pulse or collapses into reset), whereas the
 finer, more surgical clock glitch lands in its window readily and recovers the key.
 
 \begin{figure}[htbp]
@@ -289,7 +289,7 @@ why sweeping the delay yields clean single-byte coverage of all four bytes.}
 full delay grid ($150$ trials), so it carries many ``too weak'' and ``too strong''
 trials; rounds 30, 29 and 28 replay only round~31's useful delays ($40$ trials
 each) and therefore fault at a high rate. Each round yields $10$--$13$ distinct
-single-byte faults --- comparable yields that confirm the four S-box stores sit at
+single-byte faults. The comparable yields confirm the four S-box stores sit at
 the same trigger-relative delays every round, which is what makes the replay
 strategy work.}
 \label{fig:clock_round_outcomes}
@@ -355,8 +355,8 @@ use directly.}
 
 \section{Countermeasures against the attack}
 \label{sec:countermeasures}
-\emph{What was done:} three anti-DFA defences --- detect-and-suppress, infective
-computation and Boolean masking --- were added to the SM4 model and run against
+\emph{What was done:} three anti-DFA defences (detect-and-suppress, infective
+computation and Boolean masking) were added to the SM4 model and run against
 this project's own key-recovery solver. Each blocks recovery, while the plain
 cipher still leaks the key (Figure~\ref{fig:countermeasure_compare}).
 
@@ -374,13 +374,13 @@ duplicated final round) stays fault-free.
 
 \paragraph{1. Detection and suppression (duplication).}
 The cipher is computed a second time (or only its final rounds are) and the two
-results are compared. On a mismatch the faulty ciphertext is \emph{withheld} --- the
+results are compared. On a mismatch the faulty ciphertext is \emph{withheld}: the
 function returns no block at all. The attacker therefore collects \emph{zero}
 faulty ciphertexts, and the solver has nothing to invert. In the test, every
 faulted call is suppressed and recovery returns nothing. Cost: roughly double the
 computation (or less if only the vulnerable last rounds are duplicated). Known
 limit: a \emph{double} fault that corrupts the primary and the redundant pass
-identically is not detected --- a general weakness of duplication, not of this model.
+identically is not detected; that is a general weakness of duplication, not of this model.
 
 \paragraph{2. Infective computation.}
 Instead of aborting on a detected fault, the device \emph{diffuses} it: the faulty
@@ -396,9 +396,9 @@ The first two defences attack the \emph{release} precondition; masking attacks t
 \emph{known-value} one. The sensitive state is carried as a random masked share,
 so a glitch that forces an S-box byte to a stuck value $V$ surfaces, after
 unmasking, as $V \oplus m$ with a fresh mask $m$ the attacker never sees. The
-released fault is still a single byte --- so, unlike the other two, the device does
+released fault is still a single byte, so, unlike the other two, the device does
 hand over usable-looking single-byte faults (Figure~\ref{fig:countermeasure_compare},
-right pair) --- but its \emph{value} is random, so the stuck-at hypotheses
+right pair). Its \emph{value} is random, though, so the stuck-at hypotheses
 $V\in\{00,\mathrm{FF}\}$ point at a different key byte on every trace and the votes
 never converge. In the test, masked faults are released yet recovery returns
 nothing (the full vote-by-vote derivation is in
@@ -408,7 +408,7 @@ s\oplus e$, so the project's differential solvers (the input-word Piret and
 single-bit Giraud filters) still break masked SM4; a dedicated test pins this down
 ($\texttt{encrypt\_masked}$ under an XOR fault returns exactly the plain cipher's
 faulty ciphertext). Masking is therefore
-complementary to --- not a replacement for --- redundancy or infection, and real
+complementary to, not a replacement for, redundancy or infection, and real
 implementations combine them. Cost: a masked S-box and masked linear layer, plus
 fresh randomness per encryption.
 
@@ -417,7 +417,7 @@ Altering the S-box or the linear transform $L$ does \emph{not} defend against DF
 By Kerckhoffs's principle the tables are public, not secret: an attacker simply
 re-derives $S^{-1}$ and $L^{-1}$ for the modified cipher and runs the same
 recovery. The DFA exploits the \emph{structure} of a single faulted byte
-propagating through the last round, which any SPN-style round shares --- it does not
+propagating through the last round, which any SPN-style round shares; it does not
 depend on the specific constants. A structural change also breaks interoperability
 with standard SM4. Effective defences act on the \emph{execution} (redundancy,
 infection, or sensors that detect the glitch), not on the algebra of the cipher.
@@ -433,8 +433,8 @@ hiding $q$. This is not an effective countermeasure either. The pass-through
 makes the attack \emph{cleaner} (a one-word difference, $q$ read directly), but it
 is not what \emph{enables} it: the DFA only needs the fault to reach the output
 through an invertible map that contains the last-round key, which every block
-cipher has. The AES --- a full SPN with \emph{no} pass-through, diffusing all
-sixteen bytes every round --- falls to the same single-byte last-round DFA
+cipher has. The AES (a full SPN with \emph{no} pass-through, diffusing all
+sixteen bytes every round) falls to the same single-byte last-round DFA
 (Piret--Quisquater); the attacker merely faults one round earlier and inverts the
 extra diffusion. Removing SM4's pass-through would raise the attacker's work
 marginally, at the cost of a cipher that is no longer SM4, and still would not
@@ -446,8 +446,8 @@ stop recovery.
 \caption{The proposed structural change (illustrative, not an effective DFA
 defence). In standard SM4 the carried words $X_{i+1},X_{i+2},X_{i+3}$ pass
 straight to the output, handing the attacker the public combiner $q$. Routing
-them through an added output-mixing block $M$ hides $q$, but --- as the pass-through
-discussion and the AES DFA show --- only forces the attacker to fault an earlier
+them through an added output-mixing block $M$ hides $q$, but, as the pass-through
+discussion and the AES DFA show, only forces the attacker to fault an earlier
 round, while breaking SM4 compatibility.}
 \label{fig:passthrough_mod}
 \end{figure}
@@ -460,13 +460,13 @@ $32$-fault campaign (rounds 31--28, every byte, both stuck values). The plain
 cipher hands the attacker all $32$ faulty ciphertexts, $8$ of them clean
 single-byte faults, and the key is recovered. Detection releases nothing;
 infection releases all $32$ but none keep the single-byte shape; masking releases
-$8$ single-byte faults of the right \emph{shape} but with a randomised value ---
-all three block recovery.}
+$8$ single-byte faults of the right \emph{shape} but with a randomised value. All
+three block recovery.}
 \label{fig:countermeasure_compare}
 \end{figure}
 
 \section{Evidence and output files}
-Each attack writes its own TXT and coloured HTML log --- \texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*} --- recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success must be reported from these measured records; mock tests are not physical results.
+Each attack writes its own TXT and coloured HTML log (\texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*}) recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success must be reported from these measured records; mock tests are not physical results.
 \section{Other fault models (library only)}
 The module \texttt{glitch\_common.py} also implements the input-word Piret model and the single-bit Giraud filter (\texttt{run\_campaign}, \texttt{infer\_fault}), used for the simulation study and the earlier chapters and exercised by the test suite. They are not chip attack entry points, because the faults the board actually produces are stuck-at, not input-word or single-bit.
 \section{Source documentation}
