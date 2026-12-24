@@ -1,0 +1,11 @@
+\chapter{Purpose and Notation}
+This report is about SM4 and a differential fault analysis attack against it. It walks through how the cipher works, how a controlled fault in the last rounds leaks key material, and how the full 128-bit master key is then rebuilt from four recovered subkeys. It also covers two ways of injecting the fault on real hardware, using a CW1173 Lite ARM capture board that drives an STM32F303 target. A comparison with AES is kept at the end for context, but the implementation and the experiments are about SM4 throughout.
+\begin{itemize}
+\item $\xor$: bitwise XOR; $\operatorname{ROL}_n$ and $\operatorname{ROR}_n$: rotations on a 32-bit word.
+\item $S$: SM4's 8-bit S-box; $\tau$: application of $S$ independently to four bytes.
+\item $L$: data diffusion; $L'$: the different key-schedule diffusion.
+\item $C$: correct ciphertext; $F$: faulty ciphertext; both encrypt the same plaintext under the same target key.
+\item Byte zero is the most significant byte. Rounds are numbered 0 through 31.
+\end{itemize}
+In software the target may hold a reference key so that it can encrypt. The recovery code never sees that key; it works only from ciphertexts and fault descriptors. On hardware the descriptors are read back from the observable output differences and checked against the model we assume.
+\note{Clock and voltage perturbations do not hand you a chosen XOR mask on demand. A structurally compatible ciphertext pair is evidence for the model, not proof of what physically happened inside the chip.}

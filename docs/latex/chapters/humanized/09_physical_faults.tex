@@ -1,0 +1,471 @@
+\chapter{Physical Clock and Voltage Fault Injection}
+\label{chap:physical_fi}
+\section{Platform and tested baseline}
+The CW1173 Lite ARM capture device supplies the STM32F303 target clock and talks to it over SimpleSerial 1.1 at 38400 baud. The firmware does ordinary SM4 encryption and decryption. A selectable GPIO trigger marks either the whole block or a single round; key expansion and the serial transfer stay outside the marked region.
+The target firmware was flashed over USB and its official encryption and decryption vector was checked on the connected board. The clock-glitch attack below was run on that board and recovered the full SM4 master key, confirmed by re-encryption (Section~\ref{sec:stuck_at_result}).
+\section{Two separate attack entry points}
+\begin{center}\begin{tabular}{P{.25\linewidth}P{.32\linewidth}P{.32\linewidth}}\toprule
+ & Clock glitching & Voltage glitching\\\midrule
+Script & \texttt{clock\_glitch.py} & \texttt{voltage\_glitch.py}\\
+Physical stimulus & Perturb the clock forwarded on HS2 & Briefly pull down the target supply with a crowbar MOSFET\\
+Clock routing & \texttt{hs2 = glitch} & \texttt{hs2 = clkgen}\\
+Glitch output & \texttt{clock\_xor} & \texttt{glitch\_only}\\
+Crowbar & Both disabled & Exactly one of LP or HP enabled\\
+Possible results & Correct result, corrupted computation, invalid response or no response & Correct result, corrupted computation, invalid response or no response\\\bottomrule
+\end{tabular}\end{center}
+Both files live under \texttt{chipwhisperer/sm4/} and are the two DFA entry points. They share the same stuck-at recovery engine, \texttt{stuck\_at\_recover.py}, so a clean single-byte fault from either route recovers the full master key in the same way. On this board the clock route produced clean single-byte faults and recovered the master key, confirmed by re-encryption (Section~\ref{sec:stuck_at_result}); the voltage route runs the same solver but, with the wiring and tuning available here, has not yet faulted. The acquisition helpers and the simulation-only input-word and Giraud models sit in \texttt{glitch\_common.py}. No synthetic XOR is ever inserted.
+\section{Clock glitching}
+The target runs on the clock supplied by the scope. The FPGA glitch block perturbs that forwarded signal at a position measured from the trigger. What happens next depends on the instruction stream, the timing margins and the pulse shape, so it is not the same as commanding a chosen data-bit flip.
+\begin{lightcode}
+python chipwhisperer/sm4/clock_glitch.py
+\end{lightcode}
+With the board connected this runs the whole attack: it glitches rounds 31 through 28, collects the faulty ciphertexts and runs the stuck-at solver, recovering the master key whenever it obtains clean single-byte faults. The glitch defaults to the NewAE CW-Lite ARM regime, and \texttt{--widths}, \texttt{--offsets}, \texttt{--delays} and \texttt{--repeat} tune it.
+
+\begin{figure}[H]\centering
+\resizebox{.95\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex,font=\small]
+  % routing chain: where the glitched clock comes from
+  \node[draw,rounded corners,fill=navy!10,minimum height=6mm] (sc) at (0,2.3) {scope clock};
+  \node[draw,rounded corners,fill=orange!25,minimum height=6mm,right=6mm of sc] (gb) {glitch block \texttt{clock\_xor}};
+  \node[draw,rounded corners,fill=navy!10,minimum height=6mm,right=6mm of gb] (mcu) {HS2 $\to$ STM32};
+  \draw[->] (sc) -- (gb);
+  \draw[->] (gb) -- (mcu);
+  % normal forwarded clock (high 0.4, low 0.4 per period)
+  \def\H{0.7}
+  \draw[thick]
+    (0,\H)--(0.4,\H)--(0.4,0)--(0.8,0)--(0.8,\H)--(1.2,\H)--(1.2,0)--(1.6,0)--
+    (1.6,\H)--(2.0,\H)--(2.0,0)--(2.4,0)--(2.4,\H)--(2.8,\H)--(2.8,0)--
+    (3.2,0)--(3.2,\H)--(3.6,\H)--(3.6,0)--(4.0,0)--(4.0,\H)--(4.4,\H)--(4.4,0)--(4.8,0);
+  % inserted extra edge during one low phase (the glitch)
+  \draw[very thick,red] (2.95,0)--(2.95,\H)--(3.08,\H)--(3.08,0);
+  \node[anchor=east,font=\scriptsize] at (0,0.35) {clock};
+  % trigger marker
+  \draw[dashed] (2.4,-0.55)--(2.4,1.45);
+  \node[font=\scriptsize] at (2.4,1.65) {trigger (round start)};
+  % delay from trigger to the glitched cycle
+  \draw[<->] (2.4,-0.4)--(2.95,-0.4);
+  \node[font=\scriptsize,below] at (2.675,-0.4) {delay};
+  % width of the inserted pulse
+  \draw[<->] (2.95,\H+0.2)--(3.08,\H+0.2);
+  \node[font=\scriptsize,above] at (3.015,\H+0.18) {width};
+  \node[font=\scriptsize,red,anchor=west] at (3.25,\H+0.45) {one abnormally short cycle};
+\end{tikzpicture}}
+\caption{Clock glitching. The scope-generated clock is forwarded to the STM32
+through the FPGA glitch block (\texttt{clock\_xor}, \texttt{hs2=glitch}). At a
+\emph{delay} measured from the trigger, an extra edge of a chosen \emph{width} is
+XORed in, making one abnormally short period. A register then samples before its
+logic has settled, which flips bits. The effect depends on the real instruction
+stream and timing margins; it is not a commanded data-bit flip.}
+\label{fig:clock_glitch}
+\end{figure}
+
+\section{Voltage glitching}
+The normal target clock is left alone. A pulse drives one crowbar MOSFET through the scope's Glitch output, connected to the target's voltage-glitch path. The target revision, connector and supply arrangement have to match the hardware documentation; setting a software flag is not enough to make that connection real.
+\begin{lightcode}
+python chipwhisperer/sm4/voltage_glitch.py --driver lp
+\end{lightcode}
+LP is the default crowbar, and \texttt{--driver hp} selects the stronger one. Only one is enabled at a time, and it is disabled after every attempt and during cleanup. The pulse is a brief low-going dip, not a supply overvoltage. A crowbar needs a stronger pulse than a clock glitch, so this entry point defaults to wider positive widths.
+
+\begin{figure}[H]\centering
+\resizebox{.95\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex,font=\small]
+  % routing chain: where the crowbar pulse comes from
+  \node[draw,rounded corners,fill=navy!10,minimum height=6mm] (sc) at (0,2.3) {scope Glitch SMA};
+  \node[draw,rounded corners,fill=orange!25,minimum height=6mm,right=6mm of sc] (cb) {crowbar MOSFET (LP/HP)};
+  \node[draw,rounded corners,fill=navy!10,minimum height=6mm,right=6mm of cb] (vcc) {target VCC};
+  \draw[->] (sc) -- (cb);
+  \draw[->] (cb) -- (vcc);
+  % VCC rail: flat, with one brief downward dip (the crowbar short)
+  \def\H{0.9}
+  \draw[thick] (0,\H)--(2.9,\H)--(2.9,0.12)--(3.05,0.12)--(3.05,\H)--(4.8,\H);
+  \draw[very thick,red] (2.9,0.12)--(3.05,0.12);
+  \node[anchor=east,font=\scriptsize] at (0,\H) {VCC 3.3\,V};
+  % the target clock is NOT disturbed (shown in grey for contrast)
+  \draw[thick,gray]
+    (0,-1.1)--(0.4,-1.1)--(0.4,-1.6)--(0.8,-1.6)--(0.8,-1.1)--(1.2,-1.1)--(1.2,-1.6)--
+    (1.6,-1.6)--(1.6,-1.1)--(2.0,-1.1)--(2.0,-1.6)--(2.4,-1.6)--(2.4,-1.1)--(2.8,-1.1)--
+    (2.8,-1.6)--(3.2,-1.6)--(3.2,-1.1)--(3.6,-1.1)--(3.6,-1.6)--(4.0,-1.6)--(4.0,-1.1)--
+    (4.4,-1.1)--(4.4,-1.6)--(4.8,-1.6);
+  \node[anchor=east,font=\scriptsize,gray] at (0,-1.35) {clock (unchanged)};
+  % trigger marker
+  \draw[dashed] (2.4,-1.8)--(2.4,1.7);
+  \node[font=\scriptsize] at (2.4,1.9) {trigger (round start)};
+  % delay from trigger to the dip
+  \draw[<->] (2.4,-0.35)--(2.9,-0.35);
+  \node[font=\scriptsize,below] at (2.65,-0.35) {delay};
+  % width of the dip
+  \draw[<->] (2.9,\H+0.2)--(3.05,\H+0.2);
+  \node[font=\scriptsize,above] at (2.975,\H+0.18) {width};
+  \node[font=\scriptsize,red,anchor=west] at (3.2,0.5) {brief supply collapse};
+\end{tikzpicture}}
+\caption{Voltage glitching. The target keeps its normal clock
+(\texttt{hs2=clkgen}); the scope's Glitch output (\texttt{glitch\_only}) drives
+one crowbar MOSFET (LP or HP) that briefly shorts the supply at a \emph{delay}
+from the trigger for a chosen \emph{width}. The momentary voltage collapse slows
+the gates so logic fails to settle in time. No external supply is applied; it is a
+short low-going dip on the board's own rail.}
+\label{fig:voltage_glitch}
+\end{figure}
+
+\section{Sweep parameters and units}
+\begin{center}\begin{tabular}{P{.34\linewidth}P{.54\linewidth}}\toprule
+Option & Meaning\\\midrule
+\texttt{--widths -8,-9,-10,-11} & Pulse widths, percentages of one clock cycle (negative for clock, wide positive for voltage)\\
+\texttt{--offsets -40,-38,-42} & Fine phase offsets, percentages of a clock cycle\\
+\texttt{--delays 0:170:1} & Delay after the per-round trigger, in clock cycles, inclusive endpoints\\
+\texttt{--repeat 3} & Consecutive glitch repetitions per triggered event\\
+\texttt{--max-trials} & Upper limit on attempts per round\\
+\texttt{--driver lp|hp} & Voltage crowbar choice (voltage only)\\\bottomrule
+\end{tabular}\end{center}
+The attack glitches rounds 31 down to 28 on its own, so no round is picked by hand. These defaults are only starting points, and the glitch DCMs must report locked before any trial proceeds. Both the requested and the hardware-quantized width and offset values are recorded.
+\section{Acquisition sequence}
+\begin{enumerate}
+\item Disable voltage drivers and restore the normal clock.
+\item Reset the target, identify the SM4 firmware, load the target key and select the trigger round.
+\item Before the campaign, capture a clean baseline and check the normal SM4 result.
+\item Configure the physical glitch route, arm an external single-shot trigger, and request encryption.
+\item Read the full 16-byte result and ACK. Restore normal routing after the attempt.
+\item Log the result and its status, keeping every faulty ciphertext for the recovery step.
+\end{enumerate}
+The reset and key load happen before every attempt, so a previous crash or target reset cannot quietly leave the experiment running on a stale key.
+\section{Reading the log and tuning the glitch}
+Each attempt is classified, and the per-trial status is the main thing you tune on. The
+useful regime sits between ``too weak'' and ``too strong''.
+\begin{center}\begin{tabular}{P{.28\linewidth}P{.61\linewidth}}\toprule
+Status & Meaning and action\\\midrule
+\texttt{correct} & No effect: the glitch is too weak. Raise \texttt{--widths}/\texttt{--repeat}; for voltage try \texttt{--driver hp}\\
+\texttt{no-response} & Reset or crash: the glitch is too strong. Lower \texttt{--widths}\\
+\texttt{fault} & A fault landed and was recorded: you are in the useful zone\\
+coverage \texttt{MISSING} & A byte never got a clean fault: vary \texttt{--delays} to hit its S-box lookup\\\bottomrule
+\end{tabular}\end{center}
+Each entry point writes its own colour-coded log, \texttt{logs/clock\_glitch.*} or
+\texttt{logs/voltage\_glitch.*}, with a heartbeat so that a non-faulting sweep is
+still readable, plus a per-round status summary, a per-byte coverage line and a
+step-by-step recovery derivation.
+
+\section{Instruction-skip (stuck-at) recovery: the achieved result}
+\label{sec:stuck_at_result}
+On this CW1173-Lite / STM32F303 target the clock glitch did not produce clean
+single-\emph{bit} flips. What it produced instead were \textbf{instruction-skip
+(stuck-at) faults}: at the glitched cycle one byte of the round's S-box output is
+forced to a constant, empirically \hex{00} (a skipped store) or \hex{FF}. Each
+such fault changes only the newest output word, and its inverse-$L$ difference
+stays inside one byte, so it is a clean single-byte fault even though its
+\emph{input} difference is multi-bit and unknown.
+
+\paragraph{Why stuck-at is directly exploitable.}
+A single-bit DFA fails here, because an unknown multi-bit input difference leaves
+every key possible on a bijective S-box. The stuck-at model uses the forced
+\emph{output} value instead. If byte $b$ was forced to $V$, the clean S-box output
+was $d\xor V$, where $d$ is the observed $L^{-1}$ difference at that byte. So
+\[
+S(a)=d\xor V,\quad a=S^{-1}(d\xor V),\quad rk_b=a\xor q_b,
+\]
+with $q_b$ the public combination of the three unchanged output words. One clean
+stuck-at fault therefore pins one key byte. The forced value is not known ahead of
+time, so both $V\in\{\hex{00},\hex{FF}\}$ are tried, and re-encrypting the
+recovered master key against the clean ciphertext fixes the correct global choice.
+
+\paragraph{Recovery procedure (both glitch routes).}
+\begin{enumerate}
+\item Glitch rounds 31, 30, 29 and 28 in turn (clock or voltage), recording every
+faulty ciphertext. The four S-box lookups sit at the same trigger-relative delays
+each round, so the useful delays found on round~31 are reused for the later
+rounds, which turns a full grid into a few trials.
+\item For each clean single-byte fault, form the candidate key byte(s) under both
+stuck values and \emph{vote}. Noisy, non-stuck faults scatter and get outvoted, so
+the campaign tolerates the imperfect yield of a real glitch.
+\item Per round, take the leading candidate(s) per byte, assemble $rk_i$, peel the
+round with it, and move to the next. The four tail subkeys reverse the SM4
+schedule, and the master key is confirmed by re-encryption.
+\end{enumerate}
+
+\begin{lightcode}
+python chipwhisperer/sm4/clock_glitch.py
+python chipwhisperer/sm4/voltage_glitch.py --driver lp
+\end{lightcode}
+
+\paragraph{Measured outcome on the board.}
+With the NewAE CW-Lite ARM clock-glitch regime (negative pulse width
+$\approx-7.8\%$, offset $\approx-39.8\%$), the \emph{clock} route produced clean
+single-byte stuck-at faults. Round~31 gave $13$ distinct faults across $150$
+trials and covered all four S-box bytes (observed stuck values \hex{00} and
+\hex{FF}; Figure~\ref{fig:clock_fault_map} shows how sweeping the delay reaches
+each byte in turn). The useful glitch point was reused for rounds 30, 29 and 28,
+and the solver recovered the four tail subkeys
+$rk_{31}=\hex{9124A012}$, $rk_{30}=\hex{01CF72E5}$,
+$rk_{29}=\hex{62293496}$, $rk_{28}=\hex{428D3654}$. Reversing the key schedule
+and stripping $FK$ gives the SM4 master key
+\hex{0123456789ABCDEFFEDCBA9876543210}, \textbf{verified by re-encryption against
+the clean ciphertext} \hex{681EDF34D206965E86B3E94F536E4246}. This is a full,
+verified physical key recovery, not a simulation (Figure~\ref{fig:results_compare}).
+Across the whole campaign ($270$ trials) $84$ were correct, $106$ gave no response
+(pulse too strong) and $80$ faulted. Landing a \emph{clean} single-byte fault on
+every byte is probabilistic, so the deeper rounds replay round~31's useful delays
+several times. Over five repeated end-to-end campaigns all five recovered and
+re-encryption-verified the master key, at a mean of $\approx 501$ glitch attempts
+per campaign (\texttt{reliability\_sweep.py}). The \emph{voltage} route runs the
+same solver. A driver\,$\times$\,repeat\,$\times$\,width characterization with
+\texttt{voltage\_sweep.py} confirmed that the crowbar is correctly wired, since at
+higher strength it resets the target, but the step from ``no effect'' (too weak)
+to ``reset'' (too strong) is a knife-edge that leaves no usable single-byte fault
+window at the tuning granularity available, so no faulty ciphertext came out of
+the voltage route. The clock route on its own recovers the master key and is
+enough for the attack.
+
+\paragraph{Why the voltage route does not fault here.}
+A usable fault means collapsing the supply just enough to corrupt one data
+operation (an S-box store) without crashing the core. Too small a dip does
+nothing; too large a dip resets the whole CPU by corrupting control flow rather
+than a single byte. On this target that margin is extremely narrow, and three
+things keep the available tuning from landing inside it. First, the crowbar
+strength is set by \texttt{width} (a percentage of the clock period) and an
+\emph{integer} \texttt{repeat} (1--10), so the steps are coarse: at \texttt{repeat}
+10 a single width unit ($30\to31$) already jumps the output from ``no effect''
+straight to ``reset'', which puts the useful energy between two quantised
+settings. The knife-edge is still there at \texttt{repeat}~1, the gentlest
+possible setting of a single crowbar pulse, where \texttt{width}~$35\%$ is still
+benign and \texttt{width}~$36\%$ already resets. A dense characterization run on
+the board (both the \texttt{lp} and \texttt{hp} drivers, \texttt{repeat}~$1$ to
+$10$, \texttt{width}~$10$ to $48\%$, with fine delay steps across round~31)
+produced no faulty ciphertext at any setting: every cell was either $100\%$
+correct or $100\%$ reset. The quantised control only sharpens a transition that is
+already abrupt on this board. Second, the crowbar is a blunt instrument: it
+perturbs the whole chip supply at once, unlike the clock glitch, which violates
+the setup time of one specific logic path at a precise phase and so has a wide,
+targeted fault window. Third, the board's decoupling capacitors and the STM32's
+internal regulator smooth the supply and widen the gap between ``absorbed'' and
+``catastrophic''. This last factor is specific and well documented for this exact
+family. On the STM32F3 the core is fed by an \emph{on-chip} LDO regulator through
+the \texttt{VCAP} pin. On the STM32F4 the regulator output is exposed on
+accessible decoupling capacitors, but the F3 core node cannot be reached easily,
+so a crowbar on the external \texttt{VDD} rail is filtered before it disturbs the
+core (NewAE forum reports for the CW308-STM32F3 describe exactly this
+``reset-only, no fault'' behaviour). People who do fault this family report that
+it takes \emph{physically desoldering} the \texttt{VDD}/\texttt{VCAP} decoupling
+capacitors so the pulse reaches the controller (Payatu; Synacktiv), a destructive
+hardware modification that is outside this project's scope. NewAE's own
+documentation lists the STM32F3 as among the \emph{hardest} targets to glitch with
+the default ChipWhisperer settings. These reports consistently put the missing
+fault window down to supply physics rather than a software or configuration error,
+which matches the dense on-board characterization here. It also matches the
+literature: Zhang et al.\ obtain reliable voltage faults on a comparable SM4 chip
+only by \emph{coupling} the voltage glitch with clock and \emph{elevated
+temperature}, which lowers the fault threshold; at room temperature with voltage
+alone the window is narrower still. The point is not that voltage DFA is
+impossible on SM4, but that on this bench, at ambient temperature, the usable
+fault window is effectively absent (the supply either absorbs the pulse or
+collapses into reset), whereas the finer clock glitch lands in its window readily
+and recovers the key.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_results_compare.png}
+\caption{Per-trial outcome of the two physical glitch campaigns. The clock route
+lands clean single-byte faults (teal) and recovers the master key, verified by
+re-encryption; the voltage route did not fault on this board.}
+\label{fig:results_compare}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_clock_fault_map.png}
+\caption{Fault-landing map for the clock glitch on round~31, recovered from the
+live log: for each faulty ciphertext, inverting $L$ on the newest-word difference
+shows which S-box output byte the pulse corrupted. As the trigger-relative delay
+increases, the four S-box stores are hit in sequence (byte~0 near delays
+$50$--$66$, byte~1 near $83$--$99$, byte~2 near $116$--$132$, byte~3 at $149$). A
+single-byte (usable) fault lands only when the pulse coincides with one store;
+between stores the pulse smears several bytes and the fault is rejected. Sweeping
+the delay is therefore what gives clean single-byte coverage of all four bytes.}
+\label{fig:clock_fault_map}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_clock_round_outcomes.png}
+\caption{Per-round outcome of the recovery campaign. Round~31 is swept on the full
+delay grid ($150$ trials), so it carries many ``too weak'' and ``too strong''
+trials; rounds 30, 29 and 28 replay only round~31's useful delays ($40$ trials
+each) and so fault at a high rate. Each round yields $10$--$13$ distinct
+single-byte faults. The comparable yields confirm that the four S-box stores sit
+at the same trigger-relative delays every round, which is what makes the replay
+strategy work.}
+\label{fig:clock_round_outcomes}
+\end{figure}
+
+\section{Fault landscape and DFA efficiency}
+\label{sec:fault_landscape}
+Figure~\ref{fig:sbox_ddt} is the SM4 S-box difference distribution table: every
+non-trivial entry is $0$, $2$ or $4$, so for a known input difference each output
+difference comes from very few S-box inputs. That sparsity is the reason a single
+faulted byte prunes the last-round key byte so sharply. Figure~\ref{fig:dfa_pruning}
+puts numbers on it: the known-mask (Piret) differential collapses $256$ candidates
+to a median of two after one fault and to one after two, while a clean stuck-at
+fault pins the byte from a single observation.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.60\linewidth]{figures/fig_sbox_ddt.png}
+\caption{SM4 S-box difference distribution table (input difference $1$--$255$).
+Entries are only $0$, $2$ or $4$; this sparsity makes a single-byte fault highly
+informative for key recovery.}
+\label{fig:sbox_ddt}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=.72\linewidth]{figures/fig_dfa_pruning.png}
+\caption{Candidate pruning per key byte. The known-mask differential leaves a
+median of two candidates after one fault and one after two; a stuck-at fault
+(this project's target) determines the byte from one clean observation.}
+\label{fig:dfa_pruning}
+\end{figure}
+
+Where each glitch actually faults is a narrow region. Figure~\ref{fig:fault_zone}
+reproduces the measured fault zones of a comparable SM4 study (Zhang et al.,
+\emph{Electronics} 2026, 15:5205): the clock glitch faults only in a tight width
+band (around $60$--$70$~ns on a $250$~ns clock, resetting beyond it), and the
+voltage glitch needs a wide pulse and a deep supply drop. Both thresholds fall as
+temperature rises. That is why the voltage entry point defaults to wide pulses,
+and why the useful regime lies between ``too weak'' (all correct) and ``too
+strong'' (resets).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/fig_fault_zone.png}
+\caption{Clock and voltage fault zones at several temperatures (data: Zhang et
+al., \emph{Electronics} 2026, 15:5205). The clock glitch faults in a narrow width
+band; the voltage glitch needs a wide, deep pulse.}
+\label{fig:fault_zone}
+\end{figure}
+
+Even a well-tuned campaign yields mostly unusable faults.
+Figure~\ref{fig:fault_types} shows that only about $14\%$ (coupled) or $11\%$
+(voltage-only) of injections are clean single-byte faults; the rest are multi-byte
+or no-effect. This matches the board here, where most faults are multi-byte and
+the stuck-at solver keeps the clean single-byte ones and votes the rest away.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.72\linewidth]{figures/fig_fault_types.png}
+\caption{Fault-outcome distribution (data: Zhang et al., \emph{Electronics} 2026,
+15:5205). Only a small fraction of injections are the single-byte faults DFA can
+use directly.}
+\label{fig:fault_types}
+\end{figure}
+
+\section{Countermeasures against the attack}
+\label{sec:countermeasures}
+\emph{What was done:} three anti-DFA defences (detect-and-suppress, infective
+computation and Boolean masking) were added to the SM4 model and run against this
+project's own key-recovery solver. Each one blocks recovery, while the plain
+cipher still leaks the key (Figure~\ref{fig:countermeasure_compare}).
+
+The attack has two preconditions. The device has to \emph{release} a ciphertext
+that differs from the clean one in a single last-round S-box byte, and the attacker
+has to \emph{know the forced value} (here $0\mathrm{x}00$ or $0\mathrm{x}\mathrm{FF}$)
+in order to invert $S^{-1}$ and recover a key byte. Each countermeasure below
+takes away one of those preconditions. All three are implemented on top of the
+reference cipher in \texttt{src/sm4\_countermeasures.py} and checked against the
+project's own solver in \texttt{tools/test\_sm4\_countermeasures.py}. Against the
+plain cipher that test first confirms the solver rebuilds and
+re-encryption-verifies the master key; each countermeasure then has to take that
+away. The glitch is modelled as a transient that hits only the primary
+computation, in the same way that a real second execution (or a duplicated final
+round) stays fault-free.
+
+\paragraph{1. Detection and suppression (duplication).}
+The cipher is computed a second time (or only its final rounds are) and the two
+results are compared. On a mismatch the faulty ciphertext is \emph{withheld}: the
+function returns no block at all. The attacker therefore collects \emph{zero}
+faulty ciphertexts, and the solver has nothing to invert. In the test, every
+faulted call is suppressed and recovery returns nothing. The cost is roughly
+double the computation, or less if only the vulnerable last rounds are duplicated.
+Its known limit is a \emph{double} fault that corrupts the primary and the
+redundant pass identically, which goes undetected. That is a general weakness of
+duplication, not of this model.
+
+\paragraph{2. Infective computation.}
+Rather than aborting on a detected fault, the device \emph{diffuses} it: the faulty
+block is re-encrypted, so the released value avalanches across all four words and
+keeps no single-byte last-round structure. The attacker does receive a ciphertext,
+but inverting $L$ on it no longer gives a one-byte difference, so the stuck-at
+model rejects every sample and recovery fails. Infection also drops the branch an
+attacker could skip to force the faulty output out; its cost is the extra diffusion
+step.
+
+\paragraph{3. Boolean masking.}
+The first two defences attack the \emph{release} precondition; masking attacks the
+\emph{known-value} one. The sensitive state is carried as a random masked share,
+so a glitch that forces an S-box byte to a stuck value $V$ shows up, after
+unmasking, as $V \oplus m$ with a fresh mask $m$ the attacker never sees. The
+released fault is still a single byte, so, unlike the other two, the device does
+hand over usable-looking single-byte faults (Figure~\ref{fig:countermeasure_compare},
+right pair). Their \emph{value} is random, though, so the stuck-at hypotheses
+$V\in\{00,\mathrm{FF}\}$ point at a different key byte on every trace and the votes
+never converge. In the test, masked faults are released yet recovery returns
+nothing (the full vote-by-vote derivation is in Appendix~\ref{app:masking_proof}).
+\emph{Scope:} masking only defeats the stuck-at model. A differential (bit-flip)
+fault $e$ cancels the mask, $(s\oplus m)\oplus e\oplus m = s\oplus e$, so the
+project's differential solvers (the input-word Piret and single-bit Giraud
+filters) still break masked SM4; a dedicated test pins this down, since
+$\texttt{encrypt\_masked}$ under an XOR fault returns exactly the plain cipher's
+faulty ciphertext. Masking therefore complements redundancy or infection rather
+than replacing it, and real implementations combine them. The cost is a masked
+S-box and masked linear layer, plus fresh randomness per encryption.
+
+\paragraph{4. Changing the SM4 structures is not a countermeasure.}
+Altering the S-box or the linear transform $L$ does \emph{not} defend against DFA.
+By Kerckhoffs's principle the tables are public, not secret, so an attacker just
+re-derives $S^{-1}$ and $L^{-1}$ for the modified cipher and runs the same
+recovery. The DFA exploits the \emph{structure} of a single faulted byte
+propagating through the last round, which any SPN-style round has; it does not
+depend on the specific constants. A structural change also breaks interoperability
+with standard SM4. Effective defences act on the \emph{execution} (redundancy,
+infection, or sensors that detect the glitch), not on the algebra of the cipher.
+
+A natural variant of this idea goes after SM4's generalised unbalanced Feistel
+structure directly. In each round only the newest word $X_{i+4}$ is computed, while
+$X_{i+1}, X_{i+2}, X_{i+3}$ \emph{pass straight through} to the output window. On a
+last-round fault the three untouched ciphertext words are exactly this clean
+pass-through, which is why the solver reads the public combiner $q$ for free. One
+might therefore route the carried words through an added output mixing $M$ so that
+no word appears verbatim (Figure~\ref{fig:passthrough_mod}), hiding $q$. This is
+not an effective countermeasure either. The pass-through makes the attack cleaner
+(a one-word difference, $q$ read directly), but it is not what makes the attack
+possible: the DFA only needs the fault to reach the output through an invertible
+map that contains the last-round key, which every block cipher has. AES is a full
+SPN with no pass-through and diffuses all sixteen bytes every round, yet it falls
+to the same single-byte last-round DFA (Piret--Quisquater); the attacker simply
+faults one round earlier and inverts the extra diffusion. Removing SM4's
+pass-through would raise the attacker's work only marginally, at the price of a
+cipher that is no longer SM4, and it would still not stop recovery.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_passthrough_mod.png}
+\caption{The proposed structural change (illustrative, not an effective DFA
+defence). In standard SM4 the carried words $X_{i+1},X_{i+2},X_{i+3}$ pass
+straight to the output, handing the attacker the public combiner $q$. Routing them
+through an added output-mixing block $M$ hides $q$, but, as the pass-through
+discussion and the AES DFA show, it only forces the attacker to fault an earlier
+round, while breaking SM4 compatibility.}
+\label{fig:passthrough_mod}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/fig_countermeasure_compare.png}
+\caption{The three countermeasures against the plain cipher, over the same
+$32$-fault campaign (rounds 31--28, every byte, both stuck values). The plain
+cipher hands the attacker all $32$ faulty ciphertexts, $8$ of them clean
+single-byte faults, and the key is recovered. Detection releases nothing;
+infection releases all $32$ but none keep the single-byte shape; masking releases
+$8$ single-byte faults of the right \emph{shape} but with a randomised value. All
+three block recovery.}
+\label{fig:countermeasure_compare}
+\end{figure}
+
+\section{Evidence and output files}
+Each attack writes its own TXT and coloured HTML log (\texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*}) recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success has to be reported from these measured records; mock tests are not physical results.
+\section{Other fault models (library only)}
+The module \texttt{glitch\_common.py} also implements the input-word Piret model and the single-bit Giraud filter (\texttt{run\_campaign}, \texttt{infer\_fault}), used for the simulation study and the earlier chapters and exercised by the test suite. They are not chip attack entry points, because the faults the board actually produces are stuck-at, not input-word or single-bit.
+\section{Source documentation}
+The configuration follows NewAE's scope/glitch API and the CW1173 hardware documentation, together with the NewAE Fault201 DFA labs (Lab~1\_3A/1\_3B) that guided the clock-glitch regime. See the bibliography for clickable links. Electromagnetic and laser injection need extra equipment and are outside the two attacks implemented here.

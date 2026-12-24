@@ -1,0 +1,25 @@
+\chapter{Final Comparison: SM4 versus AES}
+This is the one algorithm-comparison chapter kept from the earlier two-cipher project. The maintained code, the board firmware and the experiments are all about SM4.
+\begin{center}\begin{tabular}{P{.3\linewidth}P{.3\linewidth}P{.3\linewidth}}\toprule
+Property & AES-128 & SM4\\\midrule
+Block/key size & 128/128 bits & 128/128 bits\\
+Rounds & 10 & 32\\
+State & $4\times4$ byte matrix & Four 32-bit words\\
+Data diffusion & ShiftRows and MixColumns & Word rotations and XOR in $L$\\
+Last-round diffusion & MixColumns omitted & $L$ remains present\\
+Consecutive tail key material for schedule reversal & Complete final 128-bit round key & Four consecutive 32-bit subkeys\\\bottomrule
+\end{tabular}\end{center}
+\section{Differential attack structure}
+The original Piret--Quisquater attack targets substitution-permutation structures, AES among them, and its differential equations exploit the column mixing and the way a fault spreads through it. The SM4 solver here works differently: it changes an input word that also shows up in a copied output, inverts $L$ on the newest-word difference, and enumerates each key byte.
+\begin{center}\begin{tabular}{P{.26\linewidth}P{.32\linewidth}P{.32\linewidth}}\toprule
+ & AES DFA examples & Current SM4 DFA\\\midrule
+Useful fault model & Depends on attack: byte fault near MixColumns or bit fault near final SubBytes & One input-word byte altered before XOR with the round subkey\\
+Candidate equation & Depends on the selected fault location and inverse final-round operations & $S(q_b\xor k)\xor S(q'_b\xor k)=\Delta B_b$\\
+Use of linear layer & Exploit expected column-difference structure & Apply $L^{-1}$ to a 32-bit output difference\\
+Initial recovery target & Final round-key bytes & Four bytes of $rk_{31}$\\
+Full-key recovery & Reverse the key schedule once the required final key is known & Recover $rk_{31}$ through $rk_{28}$ with more observations, then reverse the schedule\\\bottomrule
+\end{tabular}\end{center}
+Observation counts from one simulated model are not universal lower bounds, nor are they directly comparable physical success rates. Before reading anything into a comparison you have to match the fault position, whether masks are known or inferred, the target implementation and the acquisition failures.
+\section{Physical methods do not define the differential model}
+Clock and voltage glitches can disturb either cipher, but neither guarantees a chosen bit, byte or instruction. Compatible ciphertexts still have to be selected against a justified model. Recovering one 32-bit SM4 tail subkey is not the same as recovering a complete 128-bit AES final round key.
+The original AES software, the worked AES attack chapters and the mixed-cipher analysis have been removed from this SM4-focused project; this comparison stays for academic context.

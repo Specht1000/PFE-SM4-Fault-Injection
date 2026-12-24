@@ -1,0 +1,105 @@
+\chapter{Why masking destroys the stuck-at votes}
+\label{app:masking_proof}
+
+This appendix works out, from the last-round equations, why the Boolean-masking
+countermeasure of Section~\ref{sec:countermeasures} turns the key-recovery solver's
+votes into noise. It follows the solver's own code
+(\texttt{sm4\_stuck\_at\_candidates} and \texttt{\_stuck\_byte\_ballots} in
+\texttt{src/piret\_sm4.py}).
+
+\section*{Setup: the last round}
+At round~31 the window is $(X_{31},X_{32},X_{33},X_{34})$ with round key $rk_{31}$:
+\begin{equation}
+A = X_{32}\oplus X_{33}\oplus X_{34}\oplus rk_{31},\qquad
+B = S(A),\qquad
+X_{35}=X_{31}\oplus L(B).
+\end{equation}
+SM4 emits the output words reversed, $C=(X_{35},X_{34},X_{33},X_{32})$, so the
+attacker can read off the \emph{public combiner}
+\begin{equation}
+q = X_{32}\oplus X_{33}\oplus X_{34}=C_1\oplus C_2\oplus C_3
+\;\Longrightarrow\; A=q\oplus rk_{31}.
+\end{equation}
+Per byte $b$, the relation the vote inverts is $a_b = q_b\oplus rk_b$.
+
+\section*{What a stuck-at fault makes observable}
+A stuck-at fault on byte $b$ of the S-box \emph{output} leaves the three
+pass-through words (and so $q$) untouched and changes only $X_{35}$. Since $L$ is
+linear,
+\begin{equation}
+\Delta X_{35}=L(B)\oplus L(B')=L(B\oplus B')=L(\Delta B)
+\;\Longrightarrow\;
+\Delta B=L^{-1}(\Delta X_{35}),
+\end{equation}
+and because only byte $b$ of $B$ changed, $\Delta B$ has exactly one nonzero byte.
+That is the single-byte precondition the solver tests. The observed value is
+\begin{equation}
+d=(\Delta B)_b = B_b \oplus B'_b = S(a_b)\oplus B'_b,
+\end{equation}
+and for each stuck hypothesis $V^\ast\in\{00,\mathrm{FF}\}$ the solver casts the vote
+\begin{equation}
+\mathrm{cand} = S^{-1}\!\big[d\oplus V^\ast\big]\oplus q_b
+\qquad(\texttt{INV\_SBOX[d \textasciicircum{} stuck] \textasciicircum{} q}).
+\label{eq:vote}
+\end{equation}
+
+\section*{Why the vote works without masking}
+With plain stuck-at, $B'_b=V$ for a \emph{known} constant $V\in\{00,\mathrm{FF}\}$,
+so $d=S(a_b)\oplus V$. Under the matching hypothesis $V^\ast=V$, \eqref{eq:vote}
+collapses to the true key byte:
+\begin{equation}
+\mathrm{cand}=S^{-1}\!\big[S(a_b)\oplus V\oplus V\big]\oplus q_b
+=S^{-1}\!\big[S(a_b)\big]\oplus q_b
+=a_b\oplus q_b=rk_b.
+\end{equation}
+So $rk_b$ is the fixed point that every fault lands on under its correct $V$: the
+$00$-fault votes $rk_b$ under $V^\ast{=}00$, and the $\mathrm{FF}$-fault votes
+$rk_b$ under $V^\ast{=}\mathrm{FF}$. The true byte gathers a vote from every fault
+and leads the ballot; the mismatched hypotheses contribute isolated decoys that the
+bounded search and the final re-encryption check throw out.
+
+\section*{Why masking turns the vote into noise}
+Under masking the glitch forces the masked \emph{share}, not the clean value, so
+after unmasking the faulted byte is
+\begin{equation}
+B'_b = V \oplus m,\qquad m \sim \mathcal{U}\{0,\dots,255\},
+\end{equation}
+with $m$ a fresh, secret mask byte per encryption. Unfaulted bytes satisfy
+$(\text{word}\oplus m)\oplus m=\text{word}$, so the clean ciphertext is unchanged.
+Now $d = S(a_b)\oplus V\oplus m$, and \eqref{eq:vote} becomes, for any hypothesis
+$V^\ast$,
+\begin{equation}
+\mathrm{cand}=S^{-1}\!\Big[\,S(a_b)\oplus \underbrace{(V\oplus m\oplus V^\ast)}_{=\,r}\,\Big]\oplus q_b .
+\end{equation}
+Because $m$ is uniform and independent, $r=V\oplus m\oplus V^\ast$ is uniform on
+$\{0,\dots,255\}$. Then $S(a_b)\oplus r$ is uniform, and since $S^{-1}$ is a
+\emph{bijection}, $\mathrm{cand}$ is uniform over all $256$ values and independent
+of $rk_b$. The correct vote survives only when $r=0$, that is when
+$m=V\oplus V^\ast$, with probability $1/256$ per hypothesis.
+
+\section*{No leader emerges, and traces do not help}
+With $N$ faults at a byte, the true $rk_b$ collects on average $N/256$ votes, the
+same as any wrong value, so no candidate rises above the floor. Recovery would need
+$rk_b$ to reach the kept top-$2$ for all sixteen tail-key bytes (four bytes across
+rounds 31--28, with peeling) and to pass
+$\texttt{sm4\_encrypt\_block}(P,\widehat{K})=C$; the joint probability is negligible,
+and the re-encryption gate removes any residue, so \texttt{recover\_stuck\_at}
+returns \texttt{None}. The same point holds information-theoretically, since
+independence gives
+\begin{equation}
+\Pr[\mathrm{cand}=k \mid rk_b]=\tfrac{1}{256}\ \ \forall k
+\;\Longrightarrow\;
+I(\mathrm{cand};rk_b)=0,
+\end{equation}
+so the votes carry zero mutual information about the key and averaging over more
+traces cannot recover it. Unlike DPA, there is no signal to average.
+
+\section*{The two boundaries}
+Masking \emph{preserves} the single-byte structure, so the vote is still cast, but
+as uniform noise; infection instead destroys that structure so no vote is cast at
+all. Both reach the same \texttt{None} by different routes. The limit is the XOR
+fault: if $B'_b=B_b\oplus e$, the mask cancels,
+$(B_b\oplus m\oplus e)\oplus m=B_b\oplus e$, so $d=e$ is deterministic and the
+differential solvers still succeed. Masking is transparent to bit-flip faults,
+which is why it has to be combined with redundancy or infection rather than used on
+its own.

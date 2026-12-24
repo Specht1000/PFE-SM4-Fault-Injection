@@ -1,0 +1,13 @@
+\chapter{Single-Bit and Single-Byte SM4 Fault Models}
+\label{chap:giraud}
+\section{The common differential equation}
+The SM4 solver in this project accepts a nonzero byte error in one round-input word. A single-bit error is just the special case where the observed mask has Hamming weight one. Either way the analysis uses
+\[
+S(q_b\xor k)\xor S(q'_b\xor k)=\Delta B_b.
+\]
+The labels ``Piret-inspired'' and ``Giraud-inspired'' name differential-filtering ideas and their assumptions. They do not claim to reproduce the original attacks exactly, and they are not separate maintained programs: the source tree ships only the controlled-byte SM4 solver.
+\section{Known and unknown masks}
+When the fault changes a pass-through input word, $q_b\xor q'_b$ already reveals a candidate mask from the outputs, so the known-bit versus unknown-bit distinction does not need to survive here.
+A fault placed only after the XOR with the subkey is different: it can leave the copied words untouched. In that model the mask is not observable, so an unknown-bit filter has to enumerate the eight one-bit masks. Because its observation assumptions differ, it cannot be dropped into the current input-word filter without changes.
+\section{What a physical experiment must establish}
+The acquisition scripts never request a chosen bit. They read the copied-word differences, require exactly one changed byte, invert the newest-word difference, and enumerate key-byte candidates. These checks reject many incompatible faults, but they cannot prove where the disturbance physically landed. An empty intersection means the observations conflict with the model, and the campaign stops there.

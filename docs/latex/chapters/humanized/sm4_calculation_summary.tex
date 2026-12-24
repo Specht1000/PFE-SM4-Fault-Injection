@@ -1,0 +1,46 @@
+\chapter{Inverse Diffusion and Candidate Calculations}
+\label{chap:complete_calculations}
+\section{Three forward transformations and one rotation}
+SM4 defines
+\[
+L(x)=x\xor\operatorname{ROL}_2(x)\xor\operatorname{ROL}_{10}(x)
+\xor\operatorname{ROL}_{18}(x)\xor\operatorname{ROL}_{24}(x).
+\]
+Let $R$ be a one-bit left rotation and $I$ the identity. Rotation operators commute, and over GF(2) identical cross terms cancel when the transformation is composed with itself:
+\[
+L^2=I\xor R^4\xor R^{20}\xor R^{36}\xor R^{48}
+=I\xor R^{20}\xor R^{16}.
+\]
+Rotation exponents are taken modulo 32, so
+\[
+L^4=I\xor R^{40}\xor R^{32}=R^8.
+\]
+From this,
+\[
+\boxed{L^{-1}(y)=\operatorname{ROR}_8(L(L(L(y))))}.
+\]
+This is the implementation the attack uses, and it is specific to the data transformation $L$.
+\section{Numerical calculation}
+\begin{center}\begin{tabular}{ll}\toprule Step & Value\\\midrule
+Observed output difference & \hex{734E3D3D}\\
+First $L$ & \hex{4F04BF00}\\
+Second $L$ & \hex{9DA47A90}\\
+Third $L$ & \hex{0000004F}\\
+$\operatorname{ROR}_8$ & \hex{4F000000}\\\bottomrule
+\end{tabular}\end{center}
+For a 32-bit unsigned word,
+\[
+\operatorname{ROR}_8(y)=(y\gg8)\mathbin{|}((y\ll24)\mathbin{\&}\hex{FFFFFFFF}).
+\]
+The mask drops bits above bit 31. It is not an extra cipher operation.
+\section{Equivalent matrix representation}
+Because $L$ is linear over GF(2), column $j$ of its binary matrix is $L(2^j)$.
+Gauss--Jordan elimination turns $[M\mid I]$ into $[I\mid M^{-1}]$ using row swaps and XORs, and applying $M^{-1}$ gives the same result as the rotation-based inverse above. The attack keeps the simpler three-$L$ implementation.
+\section{What the candidate test computes}
+For each hypothetical key byte $k$, compute $a=q_b\xor k$ and $a'=q'_b\xor k$, then compare $S(a)\xor S(a')$ with the observed $\Delta B_b$. For $k=\hex{91}$:
+\[
+a=\hex{07}\xor\hex{91}=\hex{96},\quad
+a'=\hex{06}\xor\hex{91}=\hex{97},\quad
+S(a)\xor S(a')=\hex{1A}\xor\hex{55}=\hex{4F}.
+\]
+No inverse S-box is applied to the output XOR.

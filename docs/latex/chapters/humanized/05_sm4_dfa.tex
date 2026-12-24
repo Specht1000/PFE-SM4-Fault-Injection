@@ -1,0 +1,38 @@
+\chapter{SM4: Round-Input Differential Fault Analysis}
+\section{Fault location and public outputs}
+Inject an XOR error into one byte of $X_{i+1}$, $X_{i+2}$ or $X_{i+3}$ at the start of the attacked round, before they are XORed with $rk_i$. Under this model the oldest word $X_i$ stays put.
+\[
+q=X_{i+1}\xor X_{i+2}\xor X_{i+3},\quad
+A=q\xor rk_i,\quad B=\tau(A),\quad X_{i+4}=X_i\xor L(B).
+\]
+In round 31 the public ciphertext is $(X_{35},X_{34},X_{33},X_{32})$. If the fault were placed only on the S-box-input wire it would leave $X_{32}$ alone, but here changing $X_{32}$ also changes the final pass-through word, which is what makes the difference visible.
+\section{Worked pair: byte zero of X32}
+For key and plaintext $\hex{0123456789ABCDEFFEDCBA9876543210}$, an input mask $\hex{01}$ gives:
+\begin{align*}
+C&=\hex{681EDF34\allowbreak D206965E\allowbreak 86B3E94F\allowbreak 536E4246},\\
+F&=\hex{1B50E209\allowbreak D206965E\allowbreak 86B3E94F\allowbreak 526E4246}.
+\end{align*}
+So $X_{32}\xor X'_{32}=\hex{01000000}$. The changed pass-through byte is what exposes this difference. Neither ciphertext gives $X_{31}$ directly.
+\section{Cancel the unknown oldest word}
+\begin{align*}
+\Delta X_{35}
+&=(X_{31}\xor L(B))\xor(X_{31}\xor L(B'))\\
+&=L(B\xor B'),\\
+\Delta B&=L^{-1}(\Delta X_{35})
+=L^{-1}(\hex{734E3D3D})=\hex{4F000000}.
+\end{align*}
+The inverse recovers $B\xor B'$, the difference, not either S-box output on its own.
+\section{Enumerate key-byte candidates}
+Read the three copied words from each public output:
+\begin{align*}
+q&=\hex{536E4246}\xor\hex{86B3E94F}\xor\hex{D206965E}=\hex{07DB3D57},\\
+q'&=\hex{526E4246}\xor\hex{86B3E94F}\xor\hex{D206965E}=\hex{06DB3D57}.
+\end{align*}
+For byte $b$, keep the candidates that satisfy
+\[
+\boxed{\mathcal K_b=\{k\in\{0,\ldots,255\}:S(q_b\xor k)\xor S(q'_b\xor k)=\Delta B_b\}.}
+\]
+For $b=0$ the test is $S(\hex{07}\xor k)\xor S(\hex{06}\xor k)=\hex{4F}$, and the pair leaves $\{\hex{90},\hex{91}\}$. A second independent observation settles it: mask $\hex{02}$ gives the pair candidates $\{\hex{70},\hex{72},\hex{91},\hex{93}\}$, so the intersection is $\{\hex{91}\}$.
+\section{Repeat across bytes and rounds}
+Recover four bytes to form $rk_{31}$. Undo round 31 on the correct and on the faulty ciphertext using that recovered subkey, then attack round 30, and do the same for rounds 29 and 28. Only a uniquely determined subkey may be used for this peeling.
+The software demonstration recovers all four tail subkeys from simulated observations. On hardware the same recovery depends on producing enough compatible observations.
