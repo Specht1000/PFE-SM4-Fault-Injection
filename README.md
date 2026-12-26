@@ -118,6 +118,10 @@ Tests cover simulated key recovery, native C/Python agreement, the official
 vector, random blocks, serial handling, physical-route configuration, model
 filtering and mocked acquisition/cleanup. Mocked trials do not apply real faults.
 
+## Code Diagram
+
+[![Architecture diagram of specht1000/pfe-sm4-fault-injection](https://gitdiagram.com/specht1000/pfe-sm4-fault-injection/diagram.png)](https://gitdiagram.com/specht1000/pfe-sm4-fault-injection?utm_source=readme&utm_medium=picture)
+
 ## Report and references
 
 - [Main report](docs/Report_PFE.pdf): SM4 theory, key recovery, the two physical
