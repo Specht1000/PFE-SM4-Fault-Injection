@@ -408,8 +408,11 @@ project's differential solvers (the input-word Piret and single-bit Giraud
 filters) still break masked SM4; a dedicated test pins this down, since
 $\texttt{encrypt\_masked}$ under an XOR fault returns exactly the plain cipher's
 faulty ciphertext. Masking therefore complements redundancy or infection rather
-than replacing it, and real implementations combine them. The cost is a masked
-S-box and masked linear layer, plus fresh randomness per encryption.
+than replacing it, and real implementations combine them. A first-order masked SM4
+is implemented in \texttt{src/sm4\_masked.py} (a table-recomputed masked S-box and
+$L$ applied to both shares), and it reproduces the plain ciphertext for every mask.
+The cost is a masked S-box and masked linear layer, plus fresh randomness per
+encryption.
 
 \paragraph{4. Changing the SM4 structures is not a countermeasure.}
 Altering the S-box or the linear transform $L$ does \emph{not} defend against DFA.
