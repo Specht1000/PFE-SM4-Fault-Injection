@@ -1,5 +1,7 @@
 # SM4 — Differential Fault Analysis and Hardware Lab
 
+[![tests](https://github.com/Specht1000/PFE-SM4-Fault-Injection/actions/workflows/tests.yml/badge.svg)](https://github.com/Specht1000/PFE-SM4-Fault-Injection/actions/workflows/tests.yml)
+
 SM4 implementation, controlled byte-fault DFA, and two physical fault-injection
 campaigns for a CW1173 Lite ARM with an STM32F303 target. All code and logs are
 in English. The only retained comparison with another cipher is at the end of
@@ -84,9 +86,31 @@ DFA-compatible observations, duplicates and model conflicts. The scripts infer a
 candidate fault mask from copied-word differences; pulse settings do not specify
 a chosen data error. A compatible output pattern alone is not proof of fault location.
 
-If one campaign uniquely recovers a full round-key candidate, pass its JSON to
-the next earlier round. All four tail subkeys are needed for master-key reversal.
-No physical fault yield or physical key-recovery result is claimed yet.
+All four tail subkeys (rk31 through rk28) are needed for master-key reversal. On
+this board the clock-glitch route produced clean single-byte (instruction-skip)
+faults and recovered the full SM4 master key, verified by re-encryption against
+the clean ciphertext. The voltage route runs the same solver but did not fault on
+this STM32F303, whose on-chip VCAP regulator absorbs the crowbar pulse; see the
+main report for the measured campaign and the supply-physics explanation.
+
+## Countermeasures
+
+~~~powershell
+python -m unittest tools.test_sm4_countermeasures
+~~~
+
+Three anti-DFA defences are implemented on top of the reference cipher in
+src/sm4_countermeasures.py and run against this project's own solver:
+
+- detect-and-suppress: recompute and withhold the output on a mismatch, so the
+  attacker gets no faulty ciphertext.
+- infective: re-encrypt the faulty block, so the released value avalanches and has
+  no single-byte last-round structure.
+- masking: a real first-order masked SM4 (src/sm4_masked.py) with a
+  table-recomputed masked S-box and L on both shares, so a forced stuck value
+  surfaces as V XOR m (random) and the stuck-at votes never converge. It matches
+  plain SM4 for every mask, and defeats the stuck-at model only (an XOR fault
+  cancels the mask).
 
 ## Current files
 
@@ -94,6 +118,8 @@ No physical fault yield or physical key-recovery result is claimed yet.
 | --- | --- |
 | src/sm4.py | Cipher, decryption, key schedule and validation |
 | src/piret_sm4.py | Controlled SM4 DFA, inverse diffusion and key recovery |
+| src/sm4_countermeasures.py | Detect-and-suppress, infective and masking defences |
+| src/sm4_masked.py | First-order Boolean-masked SM4 (masked S-box and L) |
 | chipwhisperer/sm4/firmware/ | STM32F303 C firmware and Makefile |
 | chipwhisperer/sm4/client.py | Program and use the target |
 | chipwhisperer/sm4/clock_glitch.py | Clock-injection route and campaign entry point |
@@ -109,14 +135,14 @@ python -c "import sys; sys.path.insert(0, 'src'); import sm4; sm4.main()"
 ## Validation
 
 ~~~powershell
-python tools/test_sm4_input_dfa.py
-python tools/test_chipwhisperer_sm4.py
-python tools/test_sm4_glitch_campaigns.py
+python -m unittest discover -s tools -p "test_*.py"
 ~~~
 
-Tests cover simulated key recovery, native C/Python agreement, the official
-vector, random blocks, serial handling, physical-route configuration, model
-filtering and mocked acquisition/cleanup. Mocked trials do not apply real faults.
+The suite (33 tests) covers simulated key recovery, native C/Python agreement, the
+official vector, random blocks, serial handling, physical-route configuration,
+model filtering, mocked acquisition/cleanup, and the three countermeasures
+(including that masked SM4 matches the plain cipher and blocks the solver). Mocked
+trials do not apply real faults.
 
 ## Code Diagram
 
@@ -125,9 +151,11 @@ filtering and mocked acquisition/cleanup. Mocked trials do not apply real faults
 ## Report and references
 
 - [Main report](docs/Report_PFE.pdf): SM4 theory, key recovery, the two physical
-  campaigns, and the final cipher comparison.
+  campaigns, the countermeasures, and the final cipher comparison.
+- [Humanized report](docs/Report_PFE_humanized.pdf): same content, prose rewritten
+  to avoid AI-writing tells.
 - [LaTeX sources](docs/latex/).
-- [Presentation](docs/Apresentation_PFE.pptx).
+- [Presentation](docs/Presentation_PFE5A.pptx).
 - [Reference links](docs/references.txt).
 - [Hardware-Security-Labs](https://github.com/morchidy/Hardware-Security-Labs).
 - [Historical CW1173 documentation](https://github.com/marc-invalid/chipwhisperer-marc/blob/master/doc/sphinx/naecw1173_cwlite.rst).
