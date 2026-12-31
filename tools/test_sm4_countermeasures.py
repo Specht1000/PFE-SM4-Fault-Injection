@@ -72,6 +72,16 @@ class CountermeasureTests(unittest.TestCase):
         self.assertGreater(sum(len(v) for v in faults.values()), 0)  # outputs ARE released
         self.assertIsNone(piret_sm4.recover_stuck_at(PT, sm4.sm4_encrypt_block(PT, KEY), faults))
 
+    def test_masked_cipher_matches_plain_on_random_blocks(self):
+        # The masked S-box + masked L must reproduce plain SM4 for every mask.
+        import sm4_masked
+        rng = random.Random(7)
+        for _ in range(50):
+            pt = bytes(rng.randrange(256) for _ in range(16))
+            k = bytes(rng.randrange(256) for _ in range(16))
+            self.assertEqual(sm4_masked.sm4_encrypt_block_masked(pt, k, rng=rng),
+                             sm4.sm4_encrypt_block(pt, k))
+
     def test_masking_blocks_recovery(self):
         # Faults ARE released and still single-byte, but masking randomises their
         # value, so the stuck-at solver's 00/FF votes never converge on the key.
