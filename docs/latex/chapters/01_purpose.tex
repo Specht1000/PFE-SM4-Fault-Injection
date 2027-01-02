@@ -1,5 +1,20 @@
 \chapter{Purpose and Notation}
 This report explains SM4, controlled differential fault analysis, complete master-key recovery in simulation, and two physical acquisition methods for the CW1173 Lite ARM target. The target is an STM32F303. The final comparison chapter provides context against another block cipher; the implementation and experiments in this project focus on SM4.
+\section{Context}
+\begin{itemize}
+\item Hardware security of embedded cryptographic systems.
+\item Vulnerability of SM4 implementations to physical disturbances.
+\item Adaptation of existing AES fault-attack methodologies to SM4.
+\end{itemize}
+\section{Objectives}
+\begin{itemize}
+\item Study and implement the SM4 algorithm.
+\item Adapt the Piret and Giraud fault models.
+\item Evaluate fault injection on an STM32 microcontroller.
+\item Investigate cryptographic key recovery.
+\item Evaluate software countermeasures.
+\end{itemize}
+\section{Notation}
 \begin{itemize}
 \item $\xor$: bitwise XOR; $\operatorname{ROL}_n$ and $\operatorname{ROR}_n$: rotations on a 32-bit word.
 \item $S$: SM4's 8-bit S-box; $\tau$: application of $S$ independently to four bytes.

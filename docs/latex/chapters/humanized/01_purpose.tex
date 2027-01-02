@@ -1,5 +1,20 @@
 \chapter{Purpose and Notation}
 This report is about SM4 and a differential fault analysis attack against it. It walks through how the cipher works, how a controlled fault in the last rounds leaks key material, and how the full 128-bit master key is then rebuilt from four recovered subkeys. It also covers two ways of injecting the fault on real hardware, using a CW1173 Lite ARM capture board that drives an STM32F303 target. A comparison with AES is kept at the end for context, but the implementation and the experiments are about SM4 throughout.
+\section{Context}
+\begin{itemize}
+\item Hardware security of embedded cryptographic systems.
+\item Vulnerability of SM4 implementations to physical disturbances.
+\item Adaptation of existing AES fault-attack methodologies to SM4.
+\end{itemize}
+\section{Objectives}
+\begin{itemize}
+\item Study and implement the SM4 algorithm.
+\item Adapt the Piret and Giraud fault models.
+\item Evaluate fault injection on an STM32 microcontroller.
+\item Investigate cryptographic key recovery.
+\item Evaluate software countermeasures.
+\end{itemize}
+\section{Notation}
 \begin{itemize}
 \item $\xor$: bitwise XOR; $\operatorname{ROL}_n$ and $\operatorname{ROR}_n$: rotations on a 32-bit word.
 \item $S$: SM4's 8-bit S-box; $\tau$: application of $S$ independently to four bytes.

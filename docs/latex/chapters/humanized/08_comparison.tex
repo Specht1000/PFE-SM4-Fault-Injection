@@ -7,8 +7,12 @@ Rounds & 10 & 32\\
 State & $4\times4$ byte matrix & Four 32-bit words\\
 Data diffusion & ShiftRows and MixColumns & Word rotations and XOR in $L$\\
 Last-round diffusion & MixColumns omitted & $L$ remains present\\
+Architecture & Substitution-permutation network & Generalised unbalanced Feistel\\
+Nonlinear operation & SubBytes (one S-box) & $\tau$, four parallel S-box lookups\\
+Round-key size & 128 bits per round & 32 bits per round\\
 Consecutive tail key material for schedule reversal & Complete final 128-bit round key & Four consecutive 32-bit subkeys\\\bottomrule
 \end{tabular}\end{center}
+The main difficulty of the project is to adapt AES fault-analysis methodologies to the different internal structure and diffusion of SM4.
 \section{Differential attack structure}
 The original Piret--Quisquater attack targets substitution-permutation structures, AES among them, and its differential equations exploit the column mixing and the way a fault spreads through it. The SM4 solver here works differently: it changes an input word that also shows up in a copied output, inverts $L$ on the newest-word difference, and enumerates each key byte.
 \begin{center}\begin{tabular}{P{.26\linewidth}P{.32\linewidth}P{.32\linewidth}}\toprule

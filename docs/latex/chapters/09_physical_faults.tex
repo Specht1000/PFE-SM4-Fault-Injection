@@ -3,6 +3,66 @@
 \section{Platform and tested baseline}
 The CW1173 Lite ARM capture device supplies the STM32F303 target clock and communicates through SimpleSerial 1.1 at 38400 baud. The project's firmware performs normal SM4 encryption and decryption. A selectable GPIO trigger marks the whole block or one processing round, and key expansion and serial transmission remain outside the marked operation.
 The target firmware has been programmed over USB and its official encryption/decryption vector verified on the connected board. The clock-glitch attack described below has been executed on the board and recovered the full SM4 master key, verified by re-encryption (Section~\ref{sec:stuck_at_result}).
+\begin{center}\begin{tabular}{P{.26\linewidth}P{.64\linewidth}}\toprule
+Element & Description\\\midrule
+Capture device & ChipWhisperer CW1173 Lite ARM (NewAE): clock generation, glitch insertion and serial capture\\
+Target & STM32F303 (ARM Cortex-M) running the SM4 firmware in C\\
+Host & PC running the Python control and analysis scripts\\
+Links & USB host to scope; SimpleSerial 1.1 UART at 38400 baud scope to target; GPIO trigger target to scope\\\bottomrule
+\end{tabular}\end{center}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[>=Latex,font=\small,
+  box/.style={draw,rounded corners,align=center,minimum width=52mm,minimum height=12mm}]
+ \node[box,fill=navy!10] (host) at (0,0) {\textbf{Host computer}\\Python control and analysis};
+ \node[box,fill=navy!20] (cw) at (0,-2.2) {\textbf{ChipWhisperer CW1173}\\Capture and fault injection};
+ \node[box,fill=navy!10] (mcu) at (0,-4.4) {\textbf{STM32F303}\\SM4 firmware in C};
+ \draw[<->] (host) -- node[right]{USB} (cw);
+ \draw[<->] (cw) -- node[right]{UART} (mcu);
+ \draw[->,red,thick] ([xshift=-16mm]cw.south) -- node[left]{glitch} ([xshift=-16mm]mcu.north);
+ \draw[->] ([xshift=16mm]mcu.north) -- node[right]{trigger} ([xshift=16mm]cw.south);
+\end{tikzpicture}
+\caption{Bench connection. The host drives the CW1173 over USB. The scope exchanges
+data with the STM32F303 over UART and injects the glitch into the target, while a
+GPIO trigger from the target marks the operation under attack.}
+\label{fig:bench}
+\end{figure}
+
+\section{System and software architecture}
+\begin{figure}[H]\centering
+\resizebox{.92\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex,font=\small,
+  box/.style={draw,rounded corners,align=center,minimum height=9mm}]
+ \node[box,fill=navy!12,minimum width=86mm] (ui) at (0,0) {\textbf{Python interface}: experiment control and data visualisation};
+ \node[box,fill=navy!6,minimum width=40mm] (sim) at (-2.4,-1.7) {\textbf{Software simulation}\\controlled fault models};
+ \node[box,fill=navy!6,minimum width=40mm] (hw) at (2.4,-1.7) {\textbf{Hardware experiments}\\ChipWhisperer and STM32};
+ \node[box,fill=navy!6,minimum width=86mm] (col) at (0,-3.4) {\textbf{Ciphertext collection and classification}};
+ \node[box,fill=navy!6,minimum width=86mm] (dfa) at (0,-4.7) {\textbf{DFA analysis}: Piret and Giraud in simulation, stuck-at on hardware};
+ \node[box,fill=navy!12,minimum width=86mm] (key) at (0,-6.0) {\textbf{Key recovery and verification}};
+ \draw[->] (ui) -- (sim); \draw[->] (ui) -- (hw);
+ \draw[->] (sim) -- (col); \draw[->] (hw) -- (col);
+ \draw[->] (col) -- (dfa); \draw[->] (dfa) -- (key);
+\end{tikzpicture}}
+\caption{Software architecture. A Python layer drives a software simulation with
+controlled fault models and the hardware experiments on the ChipWhisperer and
+STM32. Both feed the same ciphertext collection and classification stage. The DFA
+analysis uses the simulation-only Piret and Giraud models for the software study
+and the stuck-at model for the faults the board actually produces, and both paths
+end in key recovery confirmed by re-encryption.}
+\label{fig:sw_arch}
+\end{figure}
+
+The two settings differ in what the attacker controls.
+\begin{center}\begin{tabular}{P{.26\linewidth}P{.3\linewidth}P{.32\linewidth}}\toprule
+Property & Software simulation & Physical injection\\\midrule
+Fault location & Controlled & Uncertain\\
+Fault value & Configurable & Generally unknown\\
+Fault timing & Deterministic & Variable\\
+Reproducibility & High & Hardware-dependent\\
+Device reset & Usually absent & Possible\\
+Fault model & Explicit & Inferred from observations\\\bottomrule
+\end{tabular}\end{center}
+
 \section{Two separate attack entry points}
 \begin{center}\begin{tabular}{P{.25\linewidth}P{.32\linewidth}P{.32\linewidth}}\toprule
  & Clock glitching & Voltage glitching\\\midrule
@@ -387,9 +447,11 @@ Instead of aborting on a detected fault, the device \emph{diffuses} it: the faul
 block is re-encrypted, so the released value avalanches across all four words and
 carries no single-byte last-round structure. The attacker does receive a
 ciphertext, but inverting $L$ on it no longer yields a one-byte difference, so the
-stuck-at model rejects every sample and recovery fails. Infection avoids the
-branch an attacker could itself skip to force the faulty output out; its cost is
-the extra diffusion step.
+stuck-at model rejects every sample and recovery fails. This demonstration detects
+the fault with a comparison and re-encrypts only on a mismatch, so it still
+contains a decision an attacker could try to skip; a fully branchless infective
+design would instead fold the fault difference into every output word
+unconditionally, leaving no such decision. Its cost is the extra diffusion step.
 
 \paragraph{3. Boolean masking.}
 The first two defences attack the \emph{release} precondition; masking attacks the
@@ -465,6 +527,22 @@ $8$ single-byte faults of the right \emph{shape} but with a randomised value. Al
 three block recovery.}
 \label{fig:countermeasure_compare}
 \end{figure}
+
+The three defences compare as follows. Detection and infection act on the release
+precondition; masking acts on the known-value precondition.
+\begin{center}\begin{tabular}{P{.3\linewidth}P{.18\linewidth}P{.2\linewidth}P{.18\linewidth}}\toprule
+Property & Detection & Infective & Masking\\\midrule
+Detects the fault & Yes & Yes & No\\
+Withholds the output & Yes & No & No\\
+Fresh randomness needed & No & No & Yes\\
+Added cost & Second pass & Second pass and re-encryption & Masked S-box and $L$, randomness per call\\
+Stuck-at faults & Blocked & Blocked & Blocked\\
+XOR/bit-flip faults & Blocked & Blocked & Not blocked\\\bottomrule
+\end{tabular}\end{center}
+Detection and infection catch any single-transient fault, so they also block an
+XOR fault, at the known cost that a double fault corrupting both passes identically
+evades them. Masking blocks the stuck-at model only, since an XOR fault cancels the
+mask.
 
 \section{Evidence and output files}
 Each attack writes its own TXT and coloured HTML log (\texttt{logs/clock\_glitch.*} or \texttt{logs/voltage\_glitch.*}) recording every faulty ciphertext, the per-round status summary, the per-byte coverage and the recovery derivation. A Ctrl+C still attempts recovery with the faults collected so far. The two attacks do not overwrite each other's logs. Experimental success must be reported from these measured records; mock tests are not physical results.
